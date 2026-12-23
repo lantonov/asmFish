@@ -277,6 +277,11 @@ Display 2, "Search(alpha=%i1, beta=%i2, depth=%i8, cutNode=%i9) called%n"
    @1:
             str  w0, [sp, .evalu]
 .StaticValueDone:
+             ldr  w0, [sp, .evalu]
+            cbnz  w0, @f
+        value_draw  w0, sp, .depth, x20, -Thread.rootPos + Thread.nodes
+             str  w0, [sp, .evalu]
+        @@:
 
     ; Step 6. Razoring (skipped when in check)
   if PvNode = 0

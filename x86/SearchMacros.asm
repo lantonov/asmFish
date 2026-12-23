@@ -405,6 +405,12 @@ end if
 		mov   dword[.evalu], eax ; eval = ss->staticEval = evaluate(pos)
 
 .StaticValueDone:
+		mov   eax, dword[.evalu]
+		test  eax, eax
+		jnz   @f
+		value_draw  rax, dword[.depth], qword[rbp-Thread.rootPos+Thread.nodes]
+		mov   dword[.evalu], eax
+	@@:
 		; Step 7. Razoring (skipped when in check)
 		mov  edx, dword[.depth]
 		cmp  edx, 1*ONE_PLY

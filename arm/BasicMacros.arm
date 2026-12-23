@@ -12,6 +12,16 @@ macro ClampSigned Reg, RegMin, RegMax
            csel  Reg, Reg, RegMax, le
 end macro
 
+macro value_draw Reg, DepthBase, DepthOffset, ThreadBase, ThreadOffset
+            ldr  Reg, [ThreadBase, ThreadOffset]
+            and  Reg, Reg, 1
+            add  Reg, Reg, Reg
+            sub  Reg, Reg, 1
+            ldr  w4, [DepthBase, DepthOffset]
+            cmp  w4, 4
+           csel  Reg, wzr, Reg, lt
+end macro
+
 macro _popcnt Reg0, Reg1, Temp2 ; its ok if Reg0 and Reg1 are the same
             lsr  Temp2, Reg1, 1
             and  Temp2, Temp2, 6148914691236517205
