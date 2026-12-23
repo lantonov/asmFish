@@ -10,7 +10,6 @@ WeakQueen           = ( 50 shl 16) + ( 10)
 CloseEnemies        = (  7 shl 16) + (  0)
 PawnlessFlank       = ( 20 shl 16) + ( 80)
 ThreatBySafePawn    = (175 shl 16) + (168)
-ThreatByRank        = ( 16 shl 16) + (  3)
 Hanging             = ( 52 shl 16) + ( 30)
 WeakUnopposedPawn   = (  5 shl 16) + ( 25)
 ThreatByPawnPush    = ( 47 shl 16) + ( 26)
@@ -1117,18 +1116,6 @@ ThreatMinorLoop:
            _lea  x6, Threat_Minor
             ldr  w4, [x6, x1, lsl 2]
          Addsub  Us, w26, w26, w4
-            lsr  w0, w0, 3
-  if Us = White
-            eor  w0, w0, Them*7
-  end if
-    ; tricky: we want only the lower byte of the memory here,
-    ;  but the upper 3 bytes of eax are zero anyways
-           _lea  x6, IsNotPawnMasks
-           ldrb  w4, [x6, x1]
-            and  w0, w0, w4
-          mov32  w4, ThreatByRank
-            mul  w0, w0, w4
-         Addsub  Us, w26, w26, w0
             sub  x1, x8, 1
            ands  x8, x8, x1
             bne  ThreatMinorLoop
@@ -1148,17 +1135,6 @@ ThreatRookLoop:
            _lea  x6, Threat_Rook
             ldr  w4, [x6, x1, lsl 2]
          Addsub  Us, w26, w26, w4
-
-            lsr  w0, w0, 3
-  if Us = White
-            eor  w0, w0, Them*7
-  end if
-           _lea  x6, IsNotPawnMasks
-           ldrb  w4, [x6, x1]
-            and  w0, w0, w4
-          mov32  w4, ThreatByRank
-            mul  w0, w0, w4
-         Addsub  Us, w26, w26, w0
 
             sub  x1, x2, 1
            ands  x2, x2, x1

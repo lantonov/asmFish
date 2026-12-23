@@ -12,7 +12,6 @@ Overload            = ( 12 shl 16) + (  6)
 SliderOnQueen       = ( 49 shl 16) + ( 21)
 ThreatByKing        = ( 21 shl 16) + ( 84)
 ThreatByPawnPush    = ( 48 shl 16) + ( 42)
-ThreatByRank        = ( 14 shl 16) + (  3)
 ThreatBySafePawn    = (169 shl 16) + ( 99)
 TrappedBishopA1H1   = ( 50 shl 16) + ( 50)
 TrappedRook         = ( 98 shl 16) + (  5)
@@ -1025,16 +1024,6 @@ ThreatMinorLoop:
 		bsf   rax, r8
 		movzx   ecx, byte[rbp+Pos.board+rax]
 		addsub   esi, dword[Threat_Minor+4*rcx]
-		shr   eax, 3
-  if Us eq White
-		xor   eax, Them*7
-  end if
-	; tricky: we want only the lower byte of the memory here,
-	;  but the upper 3 bytes of eax are zero anyways
-		and   eax, dword[IsNotPawnMasks+rcx]
-		imul   eax, ThreatByRank
-		addsub   esi, eax
-
 		_blsr   r8, r8, rcx
 		jnz   ThreatMinorLoop
 ThreatMinorDone:
@@ -1047,15 +1036,6 @@ ThreatRookLoop:
 		bsf   rax, rdx
 		movzx   ecx, byte[rbp+Pos.board+rax]
 		addsub   esi, dword[Threat_Rook+4*rcx]
-
-		shr   eax, 3
-  if Us eq White
-		xor   eax, Them*7
-  end if
-		and   eax, dword[IsNotPawnMasks+rcx]
-		imul   eax, ThreatByRank
-		addsub   esi, eax
-
 		_blsr   rdx, rdx, rcx
 		jnz   ThreatRookLoop
 ThreatRookDone:
@@ -2259,7 +2239,6 @@ restore WeakQueen
 restore OtherCheck
 restore CloseEnemies
 restore PawnlessFlank
-restore ThreatByRank
 restore Hanging
 restore ThreatByPawnPush
 restore HinderPassedPawn

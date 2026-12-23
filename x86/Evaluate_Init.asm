@@ -214,11 +214,11 @@ dd 0, 0, 66, 0, 0, 0, 0, 0
 .Threat_Minor:
  dd (0 shl 16) + (0)
  dd (0 shl 16) + (0)
- dd (0 shl 16) + (31)
- dd (39 shl 16) + (42)
- dd (57 shl 16) + (44)
- dd (68 shl 16) + (112)
- dd (62 shl 16) + (120)
+ dd (6 shl 16) + (32)
+ dd (59 shl 16) + (41)
+ dd (79 shl 16) + (56)
+ dd (90 shl 16) + (119)
+ dd (79 shl 16) + (161)
  dd (0 shl 16) + (0)
 
 .Threat_Rook:
