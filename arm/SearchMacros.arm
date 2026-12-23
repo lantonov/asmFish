@@ -279,7 +279,7 @@ Display 2, "Search(alpha=%i1, beta=%i2, depth=%i8, cutNode=%i9) called%n"
 .StaticValueDone:
              ldr  w0, [sp, .evalu]
             cbnz  w0, @f
-        value_draw  w0, sp, .depth, x20, -Thread.rootPos + Thread.nodes
+        value_draw  w0, x20, -Thread.rootPos + Thread.nodes
              str  w0, [sp, .evalu]
         @@:
 

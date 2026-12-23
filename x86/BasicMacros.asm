@@ -440,14 +440,11 @@ end macro
 		and  a, t
  end macro
 
-macro value_draw  reg, depth, thread
-		xor  r10, r10
+macro value_draw  reg, thread
 		mov  reg, thread
 		and  reg, 1
 		add  reg, reg
 		sub  reg, 1
-		cmp  depth, 4
-		cmovl  reg, r10
 end macro
 
 ; A nice macro for dumping register contents in hex.
