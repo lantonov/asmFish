@@ -134,7 +134,7 @@ macro EvalPieces Us, Pt
 
   local NextPiece, NoPinned, NoKingRing, AllDone
   local OutpostElse, OutpostDone, NoBehindPawnBonus
-  local NoEnemyPawnBonus, NoOpenFileBonus, NoTrappedByKing
+  local NoEnemyPawnBonus, NoQueenFileBonus, NoOpenFileBonus, NoTrappedByKing
   local SkipQueenPin, QueenPinLoop
 
   if Us = White
@@ -171,6 +171,7 @@ macro EvalPieces Us, Pt
 
 	RookOnFile0 = ((20 shl 16) + (7))
 	RookOnFile1 = ((45 shl 16) + (20))
+	RookOnQueenFile = ((11 shl 16) + (4))
 
   if Pt = Knight
         Outpost0 = ((22 shl 16) + ( 6))
@@ -419,6 +420,15 @@ OutpostDone:
             mul  w0, w0, w4
          AddSub  Us, w26, w26, w0
 NoEnemyPawnBonus:
+
+           _lea  x6, FileBB
+            ldr  x4, [x6, x24, lsl 3]
+            ldr  x0, [x20, Pos.typeBB + 8*Queen]
+            and  x0, x0, x4
+            cbz  x0, NoQueenFileBonus
+          mov32  w4, RookOnQueenFile
+         AddSub  Us, w26, w26, w4
+NoQueenFileBonus:
 
             and  w1, w24, 7
            ldrb  w0, [x27, PawnEntry.semiopenFiles + 1*Us]

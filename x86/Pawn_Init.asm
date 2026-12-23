@@ -37,9 +37,9 @@ Pawn_Init:
 		 add   rdi, 1
 		 cmp   rdi, 7
 		 jne   .rankLoop
-		 add   r9d, 17
+		 add   r9d, 21
 		 add   rbx, 32
-		 cmp   r9d, 51
+		 cmp   r9d, 63
 		 jne   .supportLoop
 		 add   r11, 96
 		 add   r10d, 1

@@ -131,7 +131,7 @@ macro EvalPieces Us, Pt
 
   local NextPiece, NoPinned, NoKingRing, AllDone
   local OutpostElse, OutpostDone, NoBehindPawnBonus
-  local NoEnemyPawnBonus, NoOpenFileBonus, NoTrappedByKing
+  local NoEnemyPawnBonus, NoQueenFileBonus, NoOpenFileBonus, NoTrappedByKing
   local SkipQueenPin, QueenPinLoop
 
   if Us = White
@@ -162,6 +162,7 @@ macro EvalPieces Us, Pt
 
 	RookOnFile0	  = (18 shl 16) + ( 7)
 	RookOnFile1	  = (44 shl 16) + (20)
+	RookOnQueenFile  = (11 shl 16) + ( 4)
 
   if Pt	= Knight
 	Outpost0	  = ((22 shl 16) + ( 6))
@@ -370,6 +371,13 @@ OutpostDone:
 		imul   eax, RookOnPawn
 		addsub   esi, eax
 NoEnemyPawnBonus:
+
+		mov   rax, qword[FileBB+8*r14]
+		and   rax, qword[rbp+Pos.typeBB+8*Queen]
+		jz    NoQueenFileBonus
+		mov   eax, RookOnQueenFile
+		addsub esi, eax
+NoQueenFileBonus:
 
 		mov   ecx, r14d
 		and   ecx, 7

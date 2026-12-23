@@ -34,9 +34,9 @@ Pawn_Init:
             add  w0, w10, w0, lsl 16
             str  w0, [x11], 4
             bne  .rankLoop
-            add  w4, w4, 17
+            add  w4, w4, 21
             add  x9, x9, 32
-            cmp  w4, 51
+            cmp  w4, 63
             bne  .supportLoop
             add  w3, w3, 1
             add  x8, x8, 96
