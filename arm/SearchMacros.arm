@@ -1191,6 +1191,24 @@ Display 2, "Search(alpha=%i1, beta=%i2, depth=%i8, cutNode=%i9) called%n"
             blt  .15skip
             cmp  w1, 1+2*RootNode
             bls  .15skip
+  if RootNode = 1
+            ldr  w0, [sp, .move]
+            ldr  x6, [x20, Pos.rootMovesVec + RootMovesVec.table]
+            ldr  x4, [x20, Pos.rootMovesVec + RootMovesVec.ender]
+.RootLMRFindMove:
+            cmp  x6, x4
+            bhs  .15skip
+            ldr  w5, [x6, RootMove.pv + 4*0]
+            cmp  w0, w5
+            beq  .RootLMRFoundMove
+            add  x6, x6, sizeof.RootMove
+              b  .RootLMRFindMove
+.RootLMRFoundMove:
+            ldr  w5, [x6, RootMove.bestMoveCount]
+            cbnz  w5, .15skip
+            ldr  w2, [sp, .depth]
+            ldr  w1, [sp, .moveCount]
+  end if
   if USE_MATEFINDER = 1
            ldrb  w4, [x20, -Thread.rootPos + Thread.selDepth]
             cmp  w2, w4

@@ -1246,6 +1246,23 @@ end if
 		jl   .StartStep17
 		cmp   ecx, 1+2*RootNode
 		jbe   .StartStep17
+  if RootNode = 1
+		mov   eax, dword[.move]
+		mov   rcx, qword[rbp+Pos.rootMovesVec+RootMovesVec.table]
+		mov   rdx, qword[rbp+Pos.rootMovesVec+RootMovesVec.ender]
+	.RootLMRFindMove:
+		cmp   rcx, rdx
+		jae   .StartStep17
+		cmp   eax, dword[rcx+RootMove.pv+4*0]
+		je   .RootLMRFoundMove
+		add   rcx, sizeof.RootMove
+		jmp   .RootLMRFindMove
+	.RootLMRFoundMove:
+		cmp   dword[rcx+RootMove.bestMoveCount], 0
+		jne   .StartStep17
+		mov   edx, dword[.depth]
+		mov   ecx, dword[.moveCount]
+  end if
   if USE_MATEFINDER = 1
 		cmp   dl, byte[rbp-Thread.rootPos+Thread.selDepth]
 		jae   .StartStep17
