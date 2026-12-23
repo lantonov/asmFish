@@ -1184,7 +1184,7 @@ Display 2, "Search(alpha=%i1, beta=%i2, depth=%i8, cutNode=%i9) called%n"
             ldr  w1, [sp, .moveCount]
             cmp  w2, 3*ONE_PLY
             blt  .15skip
-            cmp  w1, 1
+            cmp  w1, 1+2*RootNode
             bls  .15skip
   if USE_MATEFINDER = 1
            ldrb  w4, [x20, -Thread.rootPos + Thread.selDepth]

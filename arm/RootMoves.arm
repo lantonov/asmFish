@@ -58,6 +58,7 @@ RootMovesVec_PushBackMove:
             mov  x4, 1
             str  w4, [x0, RootMove.pvSize]
             str  wzr, [x0, RootMove.selDepth]
+            str  wzr, [x0, RootMove.bestMoveCount]
             str  w2, [x0, RootMove.pv]
             add  x0, x0, sizeof.RootMove
             str  x0, [x1, RootMovesVec.ender]

@@ -113,6 +113,7 @@ struct RootMove
  score	   rd 1 ;
  pvSize    rd 1
  selDepth  rd 1
+ bestMoveCount rd 1
  pv	   rd MAX_PLY
 ends
 

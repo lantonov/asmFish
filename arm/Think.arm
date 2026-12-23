@@ -324,6 +324,15 @@ end if
            csel  w2, w1, w2, gt
             str  w2, [sp, .beta]
             str  w10, [sp, .delta]
+            ldr  w4, [x20, -Thread.rootPos + Thread.idx]
+           cbnz  w4, .search_loop
+            mov  w4, sizeof.RootMove
+            mul  w1, w24, w4
+            ldr  x4, [x20, Pos.rootMovesVec + RootMovesVec.table]
+            add  x4, x4, x1
+            ldr  w1, [x4, RootMove.bestMoveCount]
+            add  w1, w1, 1
+            str  w1, [x4, RootMove.bestMoveCount]
               b  .search_loop
 
 .fail_low:

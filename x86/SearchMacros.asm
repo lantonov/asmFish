@@ -1238,7 +1238,7 @@ end if
 		mov   ecx, dword[.moveCount]
 		cmp   edx, 3*ONE_PLY
 		jl   .StartStep17
-		cmp   ecx, 1
+		cmp   ecx, 1+2*RootNode
 		jbe   .StartStep17
   if USE_MATEFINDER = 1
 		cmp   dl, byte[rbp-Thread.rootPos+Thread.selDepth]

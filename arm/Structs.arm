@@ -101,7 +101,8 @@ RootMove.prevScore = 0 + RootMove.___
 RootMove.score     = 1*sizeof.rd + RootMove.prevScore
 RootMove.pvSize    = 1*sizeof.rd + RootMove.score
 RootMove.selDepth  = 1*sizeof.rd + RootMove.pvSize
-RootMove.pv        = 1*sizeof.rd + RootMove.selDepth
+RootMove.bestMoveCount = 1*sizeof.rd + RootMove.selDepth
+RootMove.pv        = 1*sizeof.rd + RootMove.bestMoveCount
 sizeof.RootMove    = MAX_PLY*sizeof.rd + RootMove.pv
 
 Pos.___ = 0

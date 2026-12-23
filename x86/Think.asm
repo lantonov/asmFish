@@ -322,6 +322,9 @@ end if
 		mov   dword[.delta], r10d
 		cmp   dword[rbp-Thread.rootPos+Thread.idx], 0
 		jne   .search_loop
+		imul  ecx, r14d, sizeof.RootMove
+		add   rcx, qword[rbp+Pos.rootMovesVec+RootMovesVec.table]
+		inc   dword[rcx+RootMove.bestMoveCount]
 		add   r13d, 1
 		jmp   .search_loop
     .fail_low:
