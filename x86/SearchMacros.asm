@@ -489,12 +489,21 @@ end if
 		cmp   edx, MOVE_NULL
 		je  .8skip
 		mov   edx, dword[.depth]
-		imul   eax, edx,	36
-		add   eax, dword[.pureStaticEval]
 		mov   esi, dword[.beta]
 		cmp   esi, dword[.evalu]
 		jg   .8skip
-		add   esi, 225
+		mov   eax, dword[.evalu]
+		cmp   eax, dword[rbx+State.staticEval]
+		jl   .8skip
+		imul  edx, 33
+		mov   esi, dword[.beta]
+		sub   esi, edx
+		add   esi, 299
+		movzx eax, byte[.improving]
+		imul  eax, 30
+		sub   esi, eax
+		cmp   dword[rbx+State.staticEval], esi
+		jl   .8skip
 		mov   r8d, dword[.excludedMove]
 		test  r8d, r8d
 		jnz   .8skip

@@ -381,14 +381,26 @@ Display 2, "Search(alpha=%i1, beta=%i2, depth=%i8, cutNode=%i9) called%n"
             cmp  w2, w4
             beq  .8skip
             ldr  w2, [sp, .depth]
-            ldr  w4, [x21, State.staticEval]
-            mov  w5, 36
-           madd  w0, w2, w5, w4
             ldr  w26, [sp, .beta]
             ldr  w4, [sp, .evalu]
             cmp  w26, w4
             bgt  .8skip
-            add  w26, w26, 225
+            ldr  w0, [sp, .evalu]
+            ldr  w4, [x21, State.staticEval]
+            cmp  w0, w4
+            blt  .8skip
+            mov  w0, 33
+            mul  w0, w2, w0
+            mov  w26, w26
+            sub  w26, w26, w0
+            add  w26, w26, 299
+            ldrb w0, [sp, .improving]
+            mov  w1, 30
+            mul  w0, w0, w1
+            sub  w26, w26, w0
+            ldr  w0, [x21, State.staticEval]
+            cmp  w0, w26
+            blt  .8skip
 
             ldr  w8, [sp, .excludedMove]
             cbnz  w8, .8skip
