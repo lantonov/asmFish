@@ -339,12 +339,15 @@ Display 2, "Search(alpha=%i1, beta=%i2, depth=%i8, cutNode=%i9) called%n"
             cmp  w2, 7*ONE_PLY
             bge  .7skip
             ldrb  w0, [sp, .improving]
-            mov  w8, -175
+            mov  w8, -198
             cmp  w0, 1
             bne  @f
-            mov  w8, -125
+            mul w2, w2, w8
+            add w2, w2, 178
+              b @1f
         @@:
             mul w2, w2, w8
+        @1:
             ldr  w0, [sp, .evalu]
             mov  w4, VALUE_KNOWN_WIN
             cmp  w0, w4
@@ -1187,8 +1190,11 @@ Display 2, "Search(alpha=%i1, beta=%i2, depth=%i8, cutNode=%i9) called%n"
             mov  w1, 15
             cbz  w8, .15NotCaptureOrPromotion
            ldrb  w4, [sp, .moveCountPruning]
-            sub  w0, w27, 1
+            cbnz  w4, @1f
+           ldrb  w4, [sp, .cutNode]
             cbz  w4, .15skip
+        @1:
+            sub  w0, w27, 1
             tst  w27, w27
            csel  w27, w0, w27, ne
               b  .15ReadyToSearch

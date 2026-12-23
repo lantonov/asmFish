@@ -448,12 +448,15 @@ end if
 		jge   ._7skip
 
 		mov   al, byte[.improving]
-		mov   r8d, -175
+		mov   r8d, -198
 		cmp   al, 1
 		jne    @f
-		mov    r8d, -125
+		imul  edx, r8d
+		add   edx, 178
+		jmp   @1f
 @@:
 		imul  edx, r8d
+@1:
 		mov   eax, dword[.evalu]
 		cmp   eax, VALUE_KNOWN_WIN
 		jge   ._7skip
@@ -1243,7 +1246,10 @@ end if
 		test   r8l, r8l
 		 jz   @f
 		cmp   byte[.moveCountPruning], 0
+		jne   @1f
+		cmp   byte[.cutNode], 0
 		je   .StartStep17
+    @1:
     ; r12d = from
     ; r13d = to
     ; r14d = from piece

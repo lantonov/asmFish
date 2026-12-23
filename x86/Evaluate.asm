@@ -646,14 +646,13 @@ SetTropism:
 		or     r9, rcx
   KnightDone:
 
-		mov   rcx, qword[.ei.mobilityArea+8*Them]
-		and   r9, rcx
+		_popcnt rax, r9, rcx
+		imul  eax, 148
+		add   edi, eax
 
 		mov   rdx, qword[rbx+State.blockersForKing+8*Us]
-		or    rdx, r9
-
 		_popcnt rax, rdx, rcx
-		imul  eax, 150
+		imul  eax, 98
 		add   edi, eax
 
 	; Compute the king danger score and subtract it from the evaluation

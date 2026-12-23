@@ -677,14 +677,14 @@ BishopDone:
             orr  x9, x9, x1
 KnightDone:
 
-           ldr  x10, [sp, EvalInfo.mobilityArea + 8*Them]
-           and  x9, x9, x10
+           _popcnt x4, x9, x1
+           mov  w1, 148
+           mul  w4, w4, w1
+           add  w27, w27, w4
 
            ldr  x2, [x21, State.blockersForKing + 8*Us]
-           orr  x2, x2, x9
-
            _popcnt x4, x2, x1
-           mov  w1, 143
+           mov  w1, 98
            mul  w4, w4, w1
            add  w27, w27, w4
 
