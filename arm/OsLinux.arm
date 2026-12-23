@@ -305,6 +305,7 @@ Os_ThreadCreate:
             mov  x28, x0
             mov  x0, CLONE_VM or CLONE_FS or CLONE_FILES or CLONE_SIGHAND
             orr  x0, x0, CLONE_THREAD
+            orr  x0, x0, CLONE_SYSVSEM
             add  x1, x28, THREAD_STACK_SIZE
             mov  x2, 0
             mov  x3, 0
