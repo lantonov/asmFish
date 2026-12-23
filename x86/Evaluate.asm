@@ -1841,6 +1841,12 @@ end virtual
 		cmove  eax, ecx
 
 @@:
+		xor   edi, edi
+		cmp   byte[r15+MaterialEntry.scalingFunction+r13], 0
+		jne   @f
+		cmp   eax, SCALE_FACTOR_NORMAL
+		sete  dil
+	@@:
 		lea   ecx, [rax-48]
 		mov   r10, qword[rbp+Pos.typeBB+8*Bishop]
 		mov   r8, qword[rbp+Pos.typeBB+8*White]
@@ -1866,7 +1872,7 @@ end virtual
 		mov  edx, 2
 		jne  @f
 		lea  eax, [4*r14+8]
-		jmp   .ScaleFactorDone
+		jmp   .ScaleDownRule50
 
 	@@:
 		and   r11, qword[rbp+Pos.typeBB+8*r13]
@@ -1876,6 +1882,20 @@ end virtual
 		cmp   eax, ecx
 		cmovg eax, ecx
 
+.ScaleDownRule50:
+		test  edi, edi
+		jz   .ScaleFactorDone
+		movzx ecx, word[rbx+State.rule50]
+		sub   ecx, 12
+		mov   edx, ecx
+		sar   ecx, 31
+		and   ecx, 3
+		add   edx, ecx
+		sar   edx, 2
+		sub   eax, edx
+		xor   ecx, ecx
+		test  eax, eax
+		cmovs eax, ecx
 .ScaleFactorDone:
 	; eax = scale factor
 	; esi = mg_score(score)

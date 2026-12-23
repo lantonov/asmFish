@@ -1918,6 +1918,14 @@ Evaluate.SkipSpace:
            cbnz  w1, Evaluate_Cold2.HaveScaleFunction
 Evaluate.HaveScaleFunctionReturn:
 
+            add  x4, x25, x23
+           ldrb  w1, [x4, MaterialEntry.scalingFunction]
+            mov  w16, 0
+            cbnz  w1, @f
+            mov  w4, SCALE_FACTOR_NORMAL
+            cmp  w0, w4
+           cset  w16, eq
+        @@:
             sub  w1, w0, 48
             ldr  x10, [x20, Pos.typeBB + 8*Bishop]
             ldr  w27, [x21, State.npMaterial]
@@ -1948,7 +1956,7 @@ Evaluate.HaveScaleFunctionReturn:
           mov32  w4, (BishopValueMg shl 16) + BishopValueMg
             cmp  w27, w4
            csel  w0, w1, w0, eq
-              b  Evaluate.ScaleFactorDone
+              b  Evaluate.ScaleDownRule50
 Evaluate.NotOppBishop:
            add  w9, w22, BishopValueEg
            add  x6, x20, Pos.typeBB
@@ -1956,13 +1964,24 @@ Evaluate.NotOppBishop:
            and  x11, x19, x4
          _popcnt  x1, x11, x9
             mov  w4, 7
-            mov  w5, 40
+            mov  w5, 36
             mul  w1, w1, w4
             add  w1, w1, w5
             cmp  w0, w1
-            blo Evaluate.ScaleFactorDone
+            blo Evaluate.ScaleDownRule50
             mov  w0, w1
 
+Evaluate.ScaleDownRule50:
+            cbz  w16, Evaluate.ScaleFactorDone
+           ldrh  w4, [x21, State.rule50]
+            sub  w4, w4, 12
+            asr  w5, w4, 31
+            and  w5, w5, 3
+            add  w4, w4, w5
+            asr  w4, w4, 2
+            sub  w0, w0, w4
+            cmp  w0, 0
+           csel  w0, w0, wzr, gt
 Evaluate.ScaleFactorDone:
 
     ; eax = scale factor
