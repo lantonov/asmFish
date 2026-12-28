@@ -28,17 +28,18 @@ SetDefault 0, USE_SPAMFILTER
 SetDefault 0, USE_WEAKNESS
 SetDefault 0, USE_VARIETY
 SetDefault 0, USE_MATEFINDER
+SetDefault 1, USE_NNUE          ; NNUE: 0 = assemble engine without the NNUE modules
 
 SetDefault 1, PEDANTIC
-SetDefault '<empty>', LOG_FILE  ; use something other than <empty> to hardcode a starting log file into the engine
+SetDefault '<empty>', LOG_FILE
 
 SetDefault 'base', VERSION_POST
 SetDefault 0, CPU_HAS_TZCNT
 SetDefault 0, CPU_HAS_POPCNT
 SetDefault 0, CPU_HAS_BMI1
 SetDefault 0, CPU_HAS_BMI2
-SetDefault 0, CPU_HAS_AVX1  ; not implemented yet
-SetDefault 0, CPU_HAS_AVX2  ; not implemented yet
+SetDefault 0, CPU_HAS_AVX1
+SetDefault 0, CPU_HAS_AVX2
 
 if VERSION_POST = 'base'
   CPU_HAS_POPCNT = 0
@@ -59,8 +60,9 @@ else if VERSION_POST = 'bmi2'
   CPU_HAS_TZCNT = 1
   CPU_HAS_BMI1 = 1
   CPU_HAS_BMI2 = 1
+else
+  err "unsupported VERSION_POST: use base, popcnt, bmi1 or bmi2"   ; NNUE: fail loudly
 end if
-
 
 
 FASMG_INC = 'include/'
@@ -98,6 +100,7 @@ end if
 ; basic macros
 include 'Def.asm'
 include 'Structs.asm'
+include 'NNUE_Structs.asm'      ; NNUE: needs struct/ends + Def constants
 include 'AvxMacros.asm'
 include 'BasicMacros.asm'
 include 'Debug.asm'
@@ -119,11 +122,13 @@ include 'Pawn.asm'
 if VERSION_OS = 'L'
   segment readable writeable
   include 'MainData.asm'
+  include 'NNUE_Data.asm'       ; NNUE: initialised tables live in .data
   segment readable writeable
   include 'MainBss.asm'
 else if VERSION_OS = 'W'
   section '.data' data readable writeable
   include 'MainData.asm'
+  include 'NNUE_Data.asm'       ; NNUE: ← correct place for the W build
   section '.bss' data readable writeable
   include 'MainBss.asm'
 end if
@@ -144,6 +149,16 @@ if USE_SYZYGY
   include 'Tablebase.asm'
 end if
 include 'Endgame.asm'
+
+; ---- NNUE modules (code) ----
+if USE_NNUE
+  include 'NNUE_Kernels.asm'
+  include 'NNUE_Load.asm'
+  include 'NNUE_Forward.asm'
+  include 'NNUE_Threats.asm'
+  include 'NNUE_Accumulator.asm'
+end if
+
 include 'Evaluate.asm'
 include 'Hash_Probe.asm'
 include 'Move_IsPseudoLegal.asm'
@@ -202,7 +217,7 @@ include 'Math.asm'
 if VERSION_OS = 'L'
   include 'OsLinux.asm'
 else if VERSION_OS = 'W'
-  include 'OsWindows.asm'
+  include 'OsWindows.asm'      ; NNUE: no section switch here — this stays .code
 else if VERSION_OS = 'X'
   include 'OsMac.asm'
 end if
@@ -224,6 +239,7 @@ if VERSION_OS = 'X'
   segment '__DATA' readable writeable
   section '__data' align 16
   include 'MainData.asm'
+  include 'NNUE_Data.asm'       ; NNUE: mac data goes here, once
   section '__bss' align 4096
   include 'MainBss.asm'
 end if
