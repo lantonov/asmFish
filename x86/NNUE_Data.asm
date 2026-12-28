@@ -21,6 +21,8 @@ NNUE_PsqtPtr    rq 1
 sz_nnue         db 'nnue',0
 sz_nnue_default db 'nn-1a298aa575a0.nnue',0
 sz_nnue_prefix  db 'info string NNUE: ',0
-sz_nnue_ok      db 'loaded, biases checksum ',0
+sz_nnue_ok      db 'loaded b=',0     ; was 'loaded, biases checksum '
 sz_nnue_fail    db 'load FAILED',0
 sz_nnue_errcode db 'error ',0
+sz_nnue_sep1    db '  w=',0
+sz_nnue_sep2    db '  q=',0

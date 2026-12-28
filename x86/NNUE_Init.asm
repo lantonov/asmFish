@@ -67,16 +67,21 @@ NNUE_Init:
         jnz  .fail
         lea  rcx, [sz_nnue_ok]
        call  PrintString
-        mov  rsi, qword[NNUE_MainCtx+NNUEContext.biases]
-        xor  eax, eax
-        xor  ecx, ecx
-.sum:
-      movsx  edx, word[rsi+rcx*2]
-        add  eax, edx
-        inc  ecx
-        cmp  ecx, NNUE_L1
-         jb  .sum
-     movsxd  rax, eax
+        mov  rcx, qword[NNUE_MainCtx+NNUEContext.biases]
+        mov  edx, NNUE_L1
+       call  NNUE_Checksum16
+       call  PrintSignedInteger
+        lea  rcx, [sz_nnue_sep1]
+       call  PrintString
+        mov  rcx, qword[NNUE_MainCtx+NNUEContext.weights]
+        mov  edx, 22528*1024
+       call  NNUE_Checksum16
+       call  PrintSignedInteger
+        lea  rcx, [sz_nnue_sep2]
+       call  PrintString
+        mov  rcx, qword[NNUE_MainCtx+NNUEContext.psqtWeights]
+        mov  edx, 22528*8
+       call  NNUE_Checksum32
        call  PrintSignedInteger
         jmp  .out
 .fail:
@@ -89,3 +94,37 @@ NNUE_Init:
        call  WriteLine_Output
         pop  rdi rsi rbx
         ret
+		
+; rcx=ptr(int16), edx=count -> rax=signed sum ; preserves rdi,rsi
+calign 16
+NNUE_Checksum16:
+ push rsi
+ mov rsi,rcx
+ mov r9d,edx
+ xor eax,eax
+ xor ecx,ecx
+.l16:
+ movsx rdx,word [rsi+rcx*2]
+ add rax,rdx
+ inc ecx
+ cmp ecx,r9d
+ jb .l16
+ pop rsi
+ ret
+
+; rcx=ptr(int32), edx=count -> rax=signed sum ; preserves rdi,rsi
+calign 16
+NNUE_Checksum32:
+ push rsi
+ mov rsi,rcx
+ mov r9d,edx
+ xor eax,eax
+ xor ecx,ecx
+.l32:
+ movsxd rdx,dword [rsi+rcx*4]
+ add rax,rdx
+ inc ecx
+ cmp ecx,r9d
+ jb .l32
+ pop rsi
+ ret
