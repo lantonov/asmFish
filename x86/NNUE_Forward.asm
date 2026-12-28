@@ -1,5 +1,4 @@
-; NNUE_Forward.asm — SFNNv16 head (validated: 22.39M primitive + 8000 full checks)
-; NNUE_Transform: rdi=acc, rsi=out(u8[1024]), edx=stm
+; rdi=acc(int16[2][1024]), rsi=out(u8[1024]), edx=stm
 calign 16
 NNUE_Transform:
  push rbx r12 r13 r14
@@ -7,8 +6,9 @@ NNUE_Transform:
  mov r13,rsi
  mov r14d,edx
  xor ebx,ebx
-@1: cmp ebx,2
- jge @3
+.ploop:
+ cmp ebx,2
+ jge .done
  mov eax,ebx
  xor eax,r14d
  shl eax,11
@@ -17,8 +17,9 @@ NNUE_Transform:
  shl eax,9
  lea r9,[r13+rax]
  xor ecx,ecx
-@2: cmp ecx,512
- jge @4
+.jloop:
+ cmp ecx,512
+ jge .pnext
  movsx eax,word [r8+rcx*2]
  movsx edx,word [r8+rcx*2+1024]
  cmp eax,0
@@ -27,25 +28,31 @@ NNUE_Transform:
  jle .ah
  mov eax,255
  jmp .ah
-.az: xor eax,eax
-.ah: cmp edx,0
+.az:
+ xor eax,eax
+.ah:
+ cmp edx,0
  jl .bz
  cmp edx,255
  jle .bh
  mov edx,255
  jmp .bh
-.bz: xor edx,edx
-.bh: imul eax,edx
+.bz:
+ xor edx,edx
+.bh:
+ imul eax,edx
  shr eax,9
  mov byte [r9+rcx],al
  inc ecx
- jmp @2
-@4: inc ebx
- jmp @1
-@3: pop r14 r13 r12 rbx
+ jmp .jloop
+.pnext:
+ inc ebx
+ jmp .ploop
+.done:
+ pop r14 r13 r12 rbx
  ret
 
-; NNUE_Affine: rdi=in,rsi=W,rdx=bias,rcx=out,r8d=id,r9d=od
+; rdi=in(u8), rsi=W(i8[id*od]), rdx=bias, rcx=out(i32), r8d=id, r9d=od
 calign 16
 NNUE_Affine:
  push rbx r12 r13 r14 r15 rbp
@@ -56,12 +63,14 @@ NNUE_Affine:
  mov ebp,r8d
  mov r10d,r9d
  xor ebx,ebx
-@1: cmp ebx,r10d
- jge @3
+.kloop:
+ cmp ebx,r10d
+ jge .kdone
  mov eax,[r14+rbx*4]
  xor ecx,ecx
-@2: cmp ecx,ebp
- jge @4
+.jloop:
+ cmp ecx,ebp
+ jge .jdone
  movzx edx,byte [r12+rcx]
  mov edi,ecx
  imul edi,r10d
@@ -70,14 +79,16 @@ NNUE_Affine:
  imul edx,edi
  add eax,edx
  inc ecx
- jmp @2
-@4: mov [r15+rbx*4],eax
+ jmp .jloop
+.jdone:
+ mov [r15+rbx*4],eax
  inc ebx
- jmp @1
-@3: pop rbp r15 r14 r13 r12 rbx
+ jmp .kloop
+.kdone:
+ pop rbp r15 r14 r13 r12 rbx
  ret
 
-; NNUE_Act: rdi=in,rsi=out,edx=n,ecx=shift
+; rdi=in(i32[n]), rsi=out(u8[2n]), edx=n, ecx=shift
 calign 16
 NNUE_Act:
  push rbx r12 r13 r14 r15
@@ -87,8 +98,9 @@ NNUE_Act:
  mov ebx,ecx
  lea r15d,[rcx*2+7]
  xor r10d,r10d
-@1: cmp r10d,r14d
- jge @2
+.loop:
+ cmp r10d,r14d
+ jge .done
  mov eax,[r12+r10*4]
  cdqe
  imul rax,rax
@@ -97,34 +109,37 @@ NNUE_Act:
  cmp rax,127
  jle .sq
  mov eax,127
-.sq: mov byte [r13+r10],al
+.sq:
+ mov byte [r13+r10],al
  mov eax,[r12+r10*4]
  mov ecx,ebx
  sar eax,cl
  cmp eax,0
  jge .cl
  xor eax,eax
-.cl: cmp eax,127
+.cl:
+ cmp eax,127
  jle .ch
  mov eax,127
-.ch: lea rdx,[r14+r10]
+.ch:
+ lea rdx,[r14+r10]
  mov byte [r13+rdx],al
  inc r10d
- jmp @1
-@2: pop r15 r14 r13 r12 rbx
+ jmp .loop
+.done:
+ pop r15 r14 r13 r12 rbx
  ret
 
-; NNUE_Scale: edi=fwd -> eax=fwd*9600/16384
 calign 16
 NNUE_Scale:
- movsx rax,edi
+ movsxd rax,edi
  imul rax,rax,9600
  mov rcx,16384
  cqo
  idiv rcx
  ret
 
-; NNUE_EvalPost: edi=psqt,esi=pos,edx=opt,ecx=pawns,r8d=npm,r9d=rule50
+; edi=psqt, esi=pos, edx=opt, ecx=pawns, r8d=npm, r9d=rule50 -> eax
 calign 16
 NNUE_EvalPost:
  push rbx r12 r13 r14 r15 rbp
@@ -143,15 +158,15 @@ NNUE_EvalPost:
  xor rax,rcx
  sub rax,rcx
  mov r11d,eax
- movsx rax,r14d
- movsx rcx,r11d
+ movsxd rax,r14d
+ movsxd rcx,r11d
  imul rax,rcx
  mov rcx,476
  cqo
  idiv rcx
  add r14d,eax
- movsx rax,r10d
- movsx rcx,r11d
+ movsxd rax,r10d
+ movsxd rcx,r11d
  imul rax,rcx
  mov rcx,18236
  cqo
@@ -159,10 +174,10 @@ NNUE_EvalPost:
  sub r10d,eax
  imul edi,r15d,534
  add edi,ebp
- movsx rax,r10d
- movsx rcx,edi
+ movsxd rax,r10d
+ movsxd rcx,edi
  imul rax,rcx
- movsx rcx,r14d
+ movsxd rcx,r14d
  imul rcx,rcx,7675
  add rax,rcx
  mov rcx,91000
@@ -170,8 +185,8 @@ NNUE_EvalPost:
  idiv rcx
  add eax,r10d
  mov esi,eax
- movsx rax,esi
- movsx rcx,ebx
+ movsxd rax,esi
+ movsxd rcx,ebx
  imul rax,rcx
  mov rcx,199
  cqo
