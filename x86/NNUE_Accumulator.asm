@@ -1,21 +1,21 @@
 ; NNUE_Accumulator.asm — per-thread lazy stack (37.15M checks vs eager)
 calign 16
 NNUE_StackReset:
- mov qword [rdi+AccumulatorStack.size],1
+ mov qword [rdi+AccumulatorStack.cnt],1
  ret
 calign 16
 NNUE_StackPush:
- mov rax,[rdi+AccumulatorStack.size]
+ mov rax,[rdi+AccumulatorStack.cnt]
  lea rdx,[rdi+AccumulatorStack.accumulators]
  imul rcx,rax,sizeof.AccumulatorState
  add rdx,rcx
  lea rdx,[rdx+AccumulatorState.dirties]
- inc qword [rdi+AccumulatorStack.size]
+ inc qword [rdi+AccumulatorStack.cnt]
  mov rax,rdx
  ret
 calign 16
 NNUE_StackPop:
- dec qword [rdi+AccumulatorStack.size]
+ dec qword [rdi+AccumulatorStack.cnt]
  ret
 ; NNUE_EvalPSQ: rdi=stack,rsi=cur,r8d=p,r9d=ksq,r10=ctx -> rax=&acc[p]
 ; find_last_usable -> forward incremental, else refresh-current + backward.

@@ -15,9 +15,9 @@ NNUE_EmitThreat:
  shl edx,8
  or eax,edx
  or eax,r11d
- mov edx,[rdi+DirtyThreatList.size]
- mov [rdi+DirtyThreatList.data+rdx*4],eax
- inc dword [rdi+DirtyThreatList.size]
+ mov edx,[rdi+DirtyThreatList.cnt]
+ mov [rdi+DirtyThreatList.vec+rdx*4],eax
+ inc dword [rdi+DirtyThreatList.cnt]
  ret
 ; NNUE_UpdatePieceThreats: rdi=Pos,esi=s,edx=pc,ecx=put,r8d=computeRay,r9d=noRays,r10=dts
 ; outgoing + incoming + discovered via RayPassBB; sequencing per position.h.
