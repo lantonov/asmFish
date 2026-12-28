@@ -110,6 +110,27 @@ Thread_Create:
 		mov   edx, r15d
 	       call   Os_VirtualAllocNuma
 		mov   qword[rbx+Thread.rootPos+Pos.moveList], rax
+		
+	; allocate NNUE accumulator stack + context
+		mov   ecx, sizeof.AccumulatorStack
+		mov   edx, r15d
+	       call   Os_VirtualAllocNuma
+		mov   qword[rbx+Thread.nnueStack], rax
+		mov   rcx, rax
+	       call   NNUE_StackReset
+		mov   ecx, sizeof.NNUEContext
+		mov   edx, r15d
+	       call   Os_VirtualAllocNuma
+		mov   qword[rbx+Thread.nnueCtx], rax
+		mov   rdx, rax
+		mov   rax, qword[NNUE_MainCtx+NNUEContext.weights]
+		mov   qword[rdx+NNUEContext.weights], rax
+		mov   rax, qword[NNUE_MainCtx+NNUEContext.biases]
+		mov   qword[rdx+NNUEContext.biases], rax
+		mov   rax, qword[NNUE_MainCtx+NNUEContext.psqtWeights]
+		mov   qword[rdx+NNUEContext.psqtWeights], rax
+		lea   rax, [rbx+Thread.rootPos]
+		mov   qword[rdx+NNUEContext.pos], rax
 
     ; per node memory allocations
 	; use cmh table from node(group) or allocate new one
@@ -216,6 +237,13 @@ Thread_Delete:
 	       call   Os_EventDestroy
 		lea   rcx, [rbx+Thread.mutex]
 	       call   Os_MutexDestroy
+		   
+		mov   rcx, qword[rbx+Thread.nnueStack]
+		mov   edx, sizeof.AccumulatorStack
+	       call   Os_VirtualFree
+		mov   rcx, qword[rbx+Thread.nnueCtx]
+		mov   edx, sizeof.NNUEContext
+	       call   Os_VirtualFree
 
 	; free self
 		mov   rcx, qword[threadPool.threadTable+8*rsi]

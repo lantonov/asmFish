@@ -21,6 +21,9 @@ end if
            call  BitTable_Init
            call  Search_Init
            call  Evaluate_Init
+if USE_NNUE
+           call  NNUE_Init
+end if
            call  Pawn_Init
            call  Endgame_Init
 

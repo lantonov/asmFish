@@ -59,20 +59,20 @@ NNUE_LoadPSQ:
  mov r12,rdi
  mov r13,rdx
  cmp dword [r12],0x6A448AFA
- jne .err
+ jne .e_ver
  add r12,8
  mov eax,[r12]
  add r12,4
  add r12,rax
  cmp dword [r12],0xCB685313
- jne .err
+ jne .e_ft
  add r12,4
  mov rdi,[r13+NNUEContext.biases]
  mov esi,1024
  mov edx,2
  call NNUE_DecodeSection
  test eax,eax
- jnz .err
+ jnz .e_biases
  mov rax,59808*1024
  add r12,rax
  call NNUE_SkipSection
@@ -88,17 +88,27 @@ NNUE_LoadPSQ:
  mov edx,2
  call NNUE_DecodeSection
  test eax,eax
- jnz .err
+ jnz .e_psq
  mov rdi,[r13+NNUEContext.psqtWeights]
  mov esi,22528*8
  mov edx,4
  call NNUE_DecodeSection
  test eax,eax
- jnz .err
+ jnz .e_psqt
  xor eax,eax
  jmp .out
-.err:
- mov eax,-1
+.err: mov eax,-9
+      jmp .out
+.e_ver:    mov eax,-4
+           jmp .out
+.e_ft:     mov eax,-5
+           jmp .out
+.e_biases: mov eax,-6
+           jmp .out
+.e_psq:    mov eax,-7
+           jmp .out
+.e_psqt:   mov eax,-8
+           jmp .out
 .out:
  pop rbp r15 r14 r13 r12 rbx
  ret
