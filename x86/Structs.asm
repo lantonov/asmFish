@@ -407,6 +407,9 @@ end if
  castling_rightsMask rb 64
  castling_end rb 0
 
+ nnueStack rq 1
+ nnueCtx   rq 1
+
  rootPos	 Pos
 ends
 

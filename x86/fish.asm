@@ -152,6 +152,7 @@ include 'Endgame.asm'
 
 ; ---- NNUE modules (code) ----
 if USE_NNUE
+  include 'NNUE_Init.asm'
   include 'NNUE_Kernels.asm'
   include 'NNUE_Load.asm'
   include 'NNUE_Forward.asm'

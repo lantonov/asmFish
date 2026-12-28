@@ -241,6 +241,13 @@ if PROFILE > 0
 	    jnz  UciProfile
 end if
 
+if USE_NNUE
+	    lea  rcx, [sz_nnue]
+	   call  CmpString
+	   test  eax, eax
+	    jnz  UciNnue
+end if
+
 UciUnknown:
 	    lea  rdi, [Output]
 	    lea  rcx, [sz_error_unknown]
@@ -1106,6 +1113,12 @@ end if
 ;;;;;;;;;;;;
 ; *extras*
 ;;;;;;;;;;;;
+
+if USE_NNUE
+UciNnue:
+	   call  NNUE_Init
+	    jmp  UciGetInput
+end if
 
 UciPerft:
 	   call  SkipSpaces

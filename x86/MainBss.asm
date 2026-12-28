@@ -222,3 +222,12 @@ align 16
 _ZL8TB_mutex:
 	rq    6
 end if
+
+; --- NNUE ---
+              align   64
+NNUE_Weights    rw 22528*1024
+NNUE_Biases     rw 1024
+NNUE_Psqt       rd 22528*8
+              align   64
+NNUE_MainStack  AccumulatorStack
+NNUE_MainCtx    NNUEContext
