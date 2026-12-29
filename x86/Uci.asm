@@ -207,6 +207,18 @@ UciChoose:
 	   call  CmpString
 	   test  eax, eax
 	    jnz  UciBench
+		
+if USE_NNUE
+	    lea  rcx, [sz_nnueacc]      ; longer token FIRST
+	   call  CmpString
+	   test  eax, eax
+	    jnz  UciNnueAcc
+
+	    lea  rcx, [sz_nnue]
+	   call  CmpString
+	   test  eax, eax
+	    jnz  UciNnue
+end if
 
 if VERBOSE > 0
 	 szcall  CmpString, 'show'
@@ -239,13 +251,6 @@ if PROFILE > 0
 	 szcall  CmpString, 'profile'
 	   test  eax, eax
 	    jnz  UciProfile
-end if
-
-if USE_NNUE
-	    lea  rcx, [sz_nnue]
-	   call  CmpString
-	   test  eax, eax
-	    jnz  UciNnue
 end if
 
 UciUnknown:
@@ -1118,6 +1123,11 @@ if USE_NNUE
 UciNnue:
 	   call  NNUE_Init
 	    jmp  UciGetInput
+
+UciNnueAcc:
+	    lea  rbp, [UciLoop.th1.rootPos]
+	   call  NNUE_AccTest
+	    jmp  UciGetInput
 end if
 
 UciPerft:
@@ -1142,8 +1152,6 @@ UciPerft:
 	    mov  ecx, 8
 	   call  ParseToken
 	    jmp  UciWriteOut_NewLine
-
-
 
 UciBench:
 	    mov  r12d, 13	 ; depth
@@ -1380,8 +1388,6 @@ UciUndo:
 UciMoves:
 	   call  UciParseMoves
 	    jmp  UciShow
-
-
 
 
 UciEval:

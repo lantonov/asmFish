@@ -116,8 +116,7 @@ Thread_Create:
 		mov   edx, r15d
 	       call   Os_VirtualAllocNuma
 		mov   qword[rbx+Thread.nnueStack], rax
-		mov   rcx, rax
-	       call   NNUE_StackReset
+		mov   qword[rax+AccumulatorStack.cnt], 1
 		mov   ecx, sizeof.NNUEContext
 		mov   edx, r15d
 	       call   Os_VirtualAllocNuma
