@@ -95,6 +95,9 @@ NNUE_LoadPSQ:
  call NNUE_DecodeSection
  test eax,eax
  jnz .e_psqt
+ call  NNUE_LoadHead
+ test  eax, eax
+ jnz  .err
  xor eax,eax
  jmp .out
 .err: mov eax,-9
@@ -112,3 +115,28 @@ NNUE_LoadPSQ:
 .out:
  pop rbp r15 r14 r13 r12 rbx
  ret
+ 
+ ; r12 = first stack ; copies 8 param blocks ; eax=0/-10
+calign 16
+NNUE_LoadHead:
+ push rbx rsi rdi r12
+        lea  rdi, [NNUE_Head]
+        xor  ebx, ebx
+.stack:
+        cmp  dword[r12], NNUE_ARCH_HASH
+        jne  .bad
+        add  r12, 4
+        mov  rsi, r12
+        mov  ecx, NNUE_H_SIZE
+   rep movsb
+        add  r12, NNUE_H_SIZE
+        inc  ebx
+        cmp  ebx, 8
+         jb  .stack
+        xor  eax, eax
+        pop  r12 rdi rsi rbx
+        ret
+.bad:
+        mov  eax, -10
+        pop  r12 rdi rsi rbx
+        ret
