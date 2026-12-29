@@ -128,3 +128,102 @@ NNUE_Checksum32:
  jb .l32
  pop rsi
  ret
+ 
+ ; NNUE_AccTest: rbp = Pos ; refresh both perspectives at root, print acc/psqt sums
+calign 16
+NNUE_AccTest:
+ push rbx rsi rdi r12 r13 r14 r15
+        mov  r12, rbp
+        lea  r13, [NNUE_MainCtx]
+        cmp  qword[r13+NNUEContext.biases], 0
+         je  .ret
+        mov  qword[r13+NNUEContext.pos], r12
+        lea  r14, [NNUE_MainStack]
+        mov  rdi, r14
+       call  NNUE_StackReset
+        lea  r15, [r14+AccumulatorStack.accumulators]
+        lea  rdi, [Output]
+        lea  rcx, [sz_nnue_acc]
+       call  PrintString
+    ; ---- dump p0 active indices ----
+        sub  rsp, sizeof.NNUEIndexList
+        mov  dword[rsp+NNUEIndexList.cnt], 0
+        mov  rax, qword[r12+Pos.typeBB+8*King]
+        and  rax, qword[r12+Pos.typeBB+8*White]
+     _tzcnt  r9, rax
+        mov  r11, rsp
+        mov  r10, r12
+        xor  r8d, r8d
+       call  NNUE_AppendActive
+        xor  ebx, ebx
+.idx:
+        cmp  ebx, [rsp+NNUEIndexList.cnt]
+        jae  .idxdone
+        movzx eax, word[rsp+NNUEIndexList.vec+rbx*2]
+       call  PrintUnsignedInteger
+        mov  al, ' '
+       stosb
+        inc  ebx
+        jmp  .idx
+.idxdone:
+        add  rsp, sizeof.NNUEIndexList
+        mov  eax, '|'
+       stosb
+    ; ---- p0 into state[0], offset 0 ----
+        mov  rax, qword[r12+Pos.typeBB+8*King]
+        and  rax, qword[r12+Pos.typeBB+8*White]
+     _tzcnt  r9, rax
+        mov  rbx, rdi
+        mov  rdi, r15
+        xor  r8d, r8d
+        mov  r10, r13
+       call  NNUE_RefreshPSQ
+        mov  rdi, rbx
+        mov  rcx, r15
+        mov  edx, NNUE_L1
+       call  NNUE_Checksum16
+       call  PrintSignedInteger
+        mov  al, ' '
+       stosb
+        lea  rcx, [r15+Accumulator.psqtAccumulation]
+        mov  edx, NNUE_PSB
+       call  NNUE_Checksum32
+       call  PrintSignedInteger
+        mov  al, ' '
+       stosb
+    ; ---- p1 into SAME state[0], offset 2048 / psqt+32 ----
+        mov  rax, qword[r12+Pos.typeBB+8*King]
+        and  rax, qword[r12+Pos.typeBB+8*Black]
+     _tzcnt  r9, rax
+        mov  rbx, rdi
+        mov  rdi, r15
+        mov  r8d, 1
+        mov  r10, r13
+       call  NNUE_RefreshPSQ
+        mov  rdi, rbx
+        lea  rcx, [r15+2048]
+        mov  edx, NNUE_L1
+       call  NNUE_Checksum16
+       call  PrintSignedInteger
+        mov  al, ' '
+       stosb
+        lea  rcx, [r15+Accumulator.psqtAccumulation+32]
+        mov  edx, NNUE_PSB
+       call  NNUE_Checksum32
+       call  PrintSignedInteger
+  PrintNewLine
+       call  WriteLine_Output
+.ret:
+        pop  r15 r14 r13 r12 rdi rsi rbx
+        ret
+		
+; rcx = z-string ; prints + flushes at once
+calign 16
+NNUE_Mark:
+ push rdi
+        lea  rdi, [Output]
+       call  PrintString
+  PrintNewLine
+       call  WriteLine_Output
+        pop  rdi
+        ret

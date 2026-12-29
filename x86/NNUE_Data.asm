@@ -26,3 +26,12 @@ sz_nnue_fail    db 'load FAILED',0
 sz_nnue_errcode db 'error ',0
 sz_nnue_sep1    db '  w=',0
 sz_nnue_sep2    db '  q=',0
+sz_nnue_acc     db 'acc/psqt sums: ',0
+sz_nnueacc      db 'nnueacc',0
+sz_nnue_notloaded db 'net not loaded - run nnue first',0
+sz_mk1 db 'mark1 entry',0
+sz_mk2 db 'mark2 reset ok',0
+sz_mk3 db 'mark3 king ok',0
+sz_mk4 db 'mark4 refresh p0 ok',0
+sz_mk5 db 'mark5 sums p0 ok',0
+sz_mk6 db 'mark6 refresh p1 ok',0
