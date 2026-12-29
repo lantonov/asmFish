@@ -25,6 +25,18 @@ int main(int c,char**v){
  for(long i=0;i<22528LL*1024;i++)W[i]=rl(&p,2);
  int32_t*Q=malloc(22528*8*4); fr(&p);
  for(long i=0;i<22528LL*8;i++)Q[i]=rl(&p,4);
+  // ===== INSERT HEAD CHECKSUM HERE =====
+ long long h=0;
+ printf("head at offset=%ld\n",(long)(p-B));
+ for(int s=0;s<8;s++){
+   uint32_t hh;memcpy(&hh,p,4);
+   if(hh!=0x63337116u){printf("stack %d bad hash %08X\n",s,hh);return 1;}
+   p+=4;
+   for(int i=0;i<35204;i++)h+=(int8_t)p[i];
+   p+=35204;
+ }
+ printf("head=%lld  tail_remaining=%ld\n",h,L-(long)(p-B));
+ // ===== END INSERT =====
  int b[64]={0}; int back[8]={4,2,3,5,6,3,2,4};
  for(int i=0;i<8;i++){b[i]=back[i];b[8+i]=1;b[48+i]=9;b[56+i]=back[i]+8;}
  for(int pe=0;pe<2;pe++){

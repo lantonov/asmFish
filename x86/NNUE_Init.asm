@@ -83,7 +83,15 @@ NNUE_Init:
         mov  edx, 22528*8
        call  NNUE_Checksum32
        call  PrintSignedInteger
-        jmp  .out
+
+        lea  rcx, [sz_nnue_sep3]
+       call  PrintString
+        lea  rcx, [NNUE_Head]
+        mov  edx, 8*NNUE_H_SIZE
+       call  NNUE_Checksum8
+       call  PrintSignedInteger
+	    jmp  .out
+
 .fail:
         lea  rcx, [sz_nnue_errcode]
        call  PrintString
@@ -227,3 +235,20 @@ NNUE_Mark:
        call  WriteLine_Output
         pop  rdi
         ret
+		
+; rcx=ptr, edx=count -> rax = signed byte sum ; preserves rdi,rsi
+calign 16
+NNUE_Checksum8:
+ push rsi
+ mov rsi,rcx
+ mov r9d,edx
+ xor eax,eax
+ xor ecx,ecx
+.l8:
+ movsx rdx,byte[rsi+rcx]
+ add rax,rdx
+ inc ecx
+ cmp ecx,r9d
+ jb .l8
+ pop rsi
+ ret

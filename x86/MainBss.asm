@@ -229,5 +229,6 @@ NNUE_Weights    rw 22528*1024
 NNUE_Biases     rw 1024
 NNUE_Psqt       rd 22528*8
               align   64
+NNUE_Head       rb 8*NNUE_H_SIZE
 NNUE_MainStack  AccumulatorStack
 NNUE_MainCtx    NNUEContext
