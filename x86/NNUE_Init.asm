@@ -225,17 +225,6 @@ NNUE_AccTest:
         pop  r15 r14 r13 r12 rdi rsi rbx
         ret
 		
-; rcx = z-string ; prints + flushes at once
-calign 16
-NNUE_Mark:
- push rdi
-        lea  rdi, [Output]
-       call  PrintString
-  PrintNewLine
-       call  WriteLine_Output
-        pop  rdi
-        ret
-		
 ; rcx=ptr, edx=count -> rax = signed byte sum ; preserves rdi,rsi
 calign 16
 NNUE_Checksum8:
@@ -253,38 +242,12 @@ NNUE_Checksum8:
  pop rsi
  ret
  
- ; NNUE_LayerStack: rbp = Pos -> eax = bucket 0..7
-; sf_19 network.cpp:  bucket = (pos.count<ALL_PIECES>() - 1) / 4
-calign 16
-NNUE_LayerStack:
- push rcx rdx
- xor eax, eax
- xor ecx, ecx
-.cnt:
- cmp ecx, 64
- jae .got
- movzx edx, byte [rbp+Pos.board+rcx]
- test edx, edx
- jz .nxt
- inc eax
-.nxt:
- inc ecx
- jmp .cnt
-.got:
- sub eax, 1
- shr eax, 2
- pop rdx rcx
- ret
- 
  ; NNUE_FwdTest: rbp = Pos ; run forward pass and print positional value
 calign 16
 NNUE_FwdTest:
  push rbx rsi rdi r12 r13 r14 r15
-        sub  rsp, 1056                  ; [0..1023] tf, 1024 bucket, 1028 result,
-                                        ; 1032 Pos(qword), 1040 acc(qword)
+        sub  rsp, 1056
         mov  qword[rsp+1032], rbp
-        lea  rcx, [sz_f1]
-       call  NNUE_Mark
         mov  rbp, qword[rsp+1032]
         lea  r13, [NNUE_MainCtx]
         mov  qword[r13+NNUEContext.pos], rbp
@@ -293,8 +256,6 @@ NNUE_FwdTest:
        call  NNUE_StackReset
         lea  rax, [r14+AccumulatorStack.accumulators]
         mov  qword[rsp+1040], rax
-        lea  rcx, [sz_f2]
-       call  NNUE_Mark
     ; perspective 0
         mov  rbp, qword[rsp+1032]
         mov  rax, qword[rbp+Pos.typeBB+8*King]
@@ -304,9 +265,7 @@ NNUE_FwdTest:
         xor  r8d, r8d
         lea  r10, [NNUE_MainCtx]
        call  NNUE_RefreshPSQ
-        lea  rcx, [sz_f3]
-       call  NNUE_Mark
-    ; perspective 1, SAME state
+    ; perspective 1, same state
         mov  rbp, qword[rsp+1032]
         mov  rax, qword[rbp+Pos.typeBB+8*King]
         and  rax, qword[rbp+Pos.typeBB+8*Black]
@@ -315,9 +274,7 @@ NNUE_FwdTest:
         mov  r8d, 1
         lea  r10, [NNUE_MainCtx]
        call  NNUE_RefreshPSQ
-        lea  rcx, [sz_f4]
-       call  NNUE_Mark
-    ; bucket = (count-1)/4, clamped
+    ; bucket = (pieceCount-1)/4, clamped
         mov  rbp, qword[rsp+1032]
         xor  eax, eax
         xor  ecx, ecx
@@ -339,16 +296,12 @@ NNUE_FwdTest:
         mov  eax, 7
 .bok:
         mov  dword[rsp+1024], eax
-        lea  rcx, [sz_f5]
-       call  NNUE_Mark
     ; transform
         mov  rdi, rsp
         mov  rsi, qword[rsp+1040]
         xor  edx, edx
        call  NNUE_Transform
-        lea  rcx, [sz_f6]
-       call  NNUE_Mark
-    ; forward
+    ; forward at this bucket
         mov  eax, dword[rsp+1024]
         imul eax, 35204
         lea  rsi, [NNUE_Head]
@@ -357,14 +310,14 @@ NNUE_FwdTest:
         xor  edx, edx
        call  NNUE_Forward
         mov  dword[rsp+1028], eax
-        lea  rcx, [sz_f7]
-       call  NNUE_Mark
     ; report
         lea  rdi, [Output]
         lea  rcx, [sz_nnue_bucket]
        call  PrintString
         mov  eax, dword[rsp+1024]
        call  PrintUnsignedInteger
+        mov  al, ' '
+       stosb
         lea  rcx, [sz_nnue_fwd]
        call  PrintString
       movsxd  rax, dword[rsp+1028]

@@ -29,21 +29,7 @@ sz_nnue_sep2    db '  q=',0
 sz_nnue_acc     db 'acc/psqt sums: ',0
 sz_nnueacc      db 'nnueacc',0
 sz_nnue_notloaded db 'net not loaded - run nnue first',0
-sz_mk1 db 'mark1 entry',0
-sz_mk2 db 'mark2 reset ok',0
-sz_mk3 db 'mark3 king ok',0
-sz_mk4 db 'mark4 refresh p0 ok',0
-sz_mk5 db 'mark5 sums p0 ok',0
-sz_mk6 db 'mark6 refresh p1 ok',0
 sz_nnue_sep3 db ' h=',0
 sz_nnue_fwd  db 'forward positional: ',0
 sz_nnuefwd   db 'nnuefwd',0
-sz_tf_sum    db 'transform sum: ',0
 sz_nnue_bucket db 'bucket=',0
-sz_f1 db 'f1 entry',0
-sz_f2 db 'f2 reset',0
-sz_f3 db 'f3 p0',0
-sz_f4 db 'f4 p1',0
-sz_f5 db 'f5 bucket',0
-sz_f6 db 'f6 transform',0
-sz_f7 db 'f7 forward',0
