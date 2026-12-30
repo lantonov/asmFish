@@ -59,62 +59,6 @@ NNUE_Forward:
         pop  rbp r15 r14 r13 r12 rdi rsi rbx
         ret
 
-; NNUE_FC_Sparse: rdi=in(u8[1024]), rsi=weights(i8[32*1024]), rdx=biases(i32[32]),
-;                 rcx=out(i32[32]), r8d=indim, r9d=odim
-; Sparse version for fc_0: only process non-zero inputs
-calign 16
-NNUE_FC_Sparse:
- push rbx r12 r13 r14 r15 rbp
- mov r12, rdi              ; in
- mov r13, rsi              ; weights
- mov r14, rdx              ; biases
- mov r15, rcx              ; out
- mov ebp, r8d              ; indim
- mov r10d, r9d             ; odim
- 
- ; Initialize output with biases
- xor ebx, ebx
-.init:
- cmp ebx, r10d
- jge .sparse_loop
- mov eax, [r14+rbx*4]
- mov [r15+rbx*4], eax
- inc ebx
- jmp .init
- 
-.sparse_loop:
- xor ecx, ecx              ; input index j
-.jloop:
- cmp ecx, ebp
- jge .done
- movzx eax, byte [r12+rcx]
- test eax, eax
- jz .next_j                ; skip zero inputs
- 
- ; This input is non-zero, accumulate its contribution
- mov r8d, eax              ; save input value
- xor ebx, ebx              ; output index k
-.kloop:
- cmp ebx, r10d
- jge .next_j
- mov edx, r8d
- mov edi, ecx
- imul edi, r10d            ; j * odim
- add edi, ebx              ; j * odim + k
- movsx edi, byte [r13+rdi] ; weights[k*indim+j]
- imul edx, edi
- add [r15+rbx*4], edx
- inc ebx
- jmp .kloop
- 
-.next_j:
- inc ecx
- jmp .jloop
- 
-.done:
- pop rbp r15 r14 r13 r12 rbx
- ret
-
 ; NNUE_FC: rdi=in(u8[id]), rsi=weights(i8, output-major[od*id]), rdx=biases(i32[od]),
 ;          rcx=out(i32[od]), r8d=id, r9d=od
 calign 16
