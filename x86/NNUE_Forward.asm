@@ -3,13 +3,13 @@ calign 16
 NNUE_Forward:
  push rbx rsi rdi r12 r13 r14 r15 rbp
         sub  rsp, 512
-        mov  r12, rdi              ; transformed
-        mov  r13, rsi              ; head params (NO hash)
+        mov  r12, rdi              ; transformed[1024]
+        mov  r13, rsi              ; head params, hash already stripped
     ; fc_0: 1024 -> 32
         mov  rdi, r12
-        lea  rsi, [r13+128]
-        lea  rdx, [r13+0]
-        lea  rcx, [rsp+0]
+        lea  rsi, [r13+128]        ; weights
+        lea  rdx, [r13+0]          ; biases
+        lea  rcx, [rsp+0]          ; fc_0_out
         mov  r8d, 1024
         mov  r9d, 32
        call  NNUE_FC
@@ -41,20 +41,24 @@ NNUE_Forward:
         mov  r8d, 128
         mov  r9d, 1
        call  NNUE_FC
-    ; skip + scale
+    ; skip + two-stage scale (sf_19)
         mov  eax, [rsp+384]
         mov  ecx, [rsp+30*4]
         mov  edx, [rsp+31*4]
         sub  ecx, edx
         add  eax, ecx
       movsxd  rax, eax
-        imul rax, rax, 600
+        imul rax, rax, 9600
         mov  rcx, 16384
+         cqo
+        idiv rcx
+        mov  rcx, 16
          cqo
         idiv rcx
         add  rsp, 512
         pop  rbp r15 r14 r13 r12 rdi rsi rbx
         ret
+
 ; NNUE_FC_Sparse: rdi=in(u8[1024]), rsi=weights(i8[32*1024]), rdx=biases(i32[32]),
 ;                 rcx=out(i32[32]), r8d=indim, r9d=odim
 ; Sparse version for fc_0: only process non-zero inputs

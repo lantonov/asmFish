@@ -253,52 +253,124 @@ NNUE_Checksum8:
  pop rsi
  ret
  
+ ; NNUE_LayerStack: rbp = Pos -> eax = bucket 0..7
+; sf_19 network.cpp:  bucket = (pos.count<ALL_PIECES>() - 1) / 4
+calign 16
+NNUE_LayerStack:
+ push rcx rdx
+ xor eax, eax
+ xor ecx, ecx
+.cnt:
+ cmp ecx, 64
+ jae .got
+ movzx edx, byte [rbp+Pos.board+rcx]
+ test edx, edx
+ jz .nxt
+ inc eax
+.nxt:
+ inc ecx
+ jmp .cnt
+.got:
+ sub eax, 1
+ shr eax, 2
+ pop rdx rcx
+ ret
+ 
  ; NNUE_FwdTest: rbp = Pos ; run forward pass and print positional value
 calign 16
 NNUE_FwdTest:
  push rbx rsi rdi r12 r13 r14 r15
-        mov  r12, rbp
+        sub  rsp, 1056                  ; [0..1023] tf, 1024 bucket, 1028 result,
+                                        ; 1032 Pos(qword), 1040 acc(qword)
+        mov  qword[rsp+1032], rbp
+        lea  rcx, [sz_f1]
+       call  NNUE_Mark
+        mov  rbp, qword[rsp+1032]
         lea  r13, [NNUE_MainCtx]
-        mov  qword[r13+NNUEContext.pos], r12
+        mov  qword[r13+NNUEContext.pos], rbp
         lea  r14, [NNUE_MainStack]
         mov  rdi, r14
        call  NNUE_StackReset
-        lea  r15, [r14+AccumulatorStack.accumulators]
-    ; perspective 0 -> state0 + 0
-        mov  rax, qword[r12+Pos.typeBB+8*King]
-        and  rax, qword[r12+Pos.typeBB+8*White]
+        lea  rax, [r14+AccumulatorStack.accumulators]
+        mov  qword[rsp+1040], rax
+        lea  rcx, [sz_f2]
+       call  NNUE_Mark
+    ; perspective 0
+        mov  rbp, qword[rsp+1032]
+        mov  rax, qword[rbp+Pos.typeBB+8*King]
+        and  rax, qword[rbp+Pos.typeBB+8*White]
      _tzcnt  r9, rax
-        mov  rdi, r15
+        mov  rdi, qword[rsp+1040]
         xor  r8d, r8d
-        mov  r10, r13
+        lea  r10, [NNUE_MainCtx]
        call  NNUE_RefreshPSQ
-    ; perspective 1 -> SAME state0 + 2048
-        mov  rax, qword[r12+Pos.typeBB+8*King]
-        and  rax, qword[r12+Pos.typeBB+8*Black]
+        lea  rcx, [sz_f3]
+       call  NNUE_Mark
+    ; perspective 1, SAME state
+        mov  rbp, qword[rsp+1032]
+        mov  rax, qword[rbp+Pos.typeBB+8*King]
+        and  rax, qword[rbp+Pos.typeBB+8*Black]
      _tzcnt  r9, rax
-        mov  rdi, r15
+        mov  rdi, qword[rsp+1040]
         mov  r8d, 1
-        mov  r10, r13
+        lea  r10, [NNUE_MainCtx]
        call  NNUE_RefreshPSQ
-    ; transform + forward
-        sub  rsp, 1024
+        lea  rcx, [sz_f4]
+       call  NNUE_Mark
+    ; bucket = (count-1)/4, clamped
+        mov  rbp, qword[rsp+1032]
+        xor  eax, eax
+        xor  ecx, ecx
+.bcnt:
+        cmp  ecx, 64
+        jae  .bgot
+        movzx edx, byte [rbp+Pos.board+rcx]
+        test edx, edx
+        jz   .bnxt
+        inc  eax
+.bnxt:
+        inc  ecx
+        jmp  .bcnt
+.bgot:
+        sub  eax, 1
+        shr  eax, 2
+        cmp  eax, 7
+        jbe  .bok
+        mov  eax, 7
+.bok:
+        mov  dword[rsp+1024], eax
+        lea  rcx, [sz_f5]
+       call  NNUE_Mark
+    ; transform
         mov  rdi, rsp
-        mov  rsi, r15
+        mov  rsi, qword[rsp+1040]
         xor  edx, edx
        call  NNUE_Transform
-        mov  rdi, rsp
+        lea  rcx, [sz_f6]
+       call  NNUE_Mark
+    ; forward
+        mov  eax, dword[rsp+1024]
+        imul eax, 35204
         lea  rsi, [NNUE_Head]
+        add  rsi, rax
+        mov  rdi, rsp
         xor  edx, edx
        call  NNUE_Forward
-        mov  r12d, eax
-        add  rsp, 1024
-    ; print
+        mov  dword[rsp+1028], eax
+        lea  rcx, [sz_f7]
+       call  NNUE_Mark
+    ; report
         lea  rdi, [Output]
+        lea  rcx, [sz_nnue_bucket]
+       call  PrintString
+        mov  eax, dword[rsp+1024]
+       call  PrintUnsignedInteger
         lea  rcx, [sz_nnue_fwd]
        call  PrintString
-      movsxd  rax, r12d
+      movsxd  rax, dword[rsp+1028]
        call  PrintSignedInteger
   PrintNewLine
        call  WriteLine_Output
+        add  rsp, 1056
         pop  r15 r14 r13 r12 rdi rsi rbx
         ret
