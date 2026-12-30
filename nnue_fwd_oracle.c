@@ -273,7 +273,7 @@ int main(int argc, char **argv)
     int32_t skip   = fc0_out[L2 - 2] - fc0_out[L2 - 1];
     int32_t fwdOut = fc2_out[0] + skip;
     int64_t denom  = (int64_t)HIDDEN_ONE * (1LL << WSB) * 2;   /* 16384 */
-    int32_t positional = (int32_t)((int64_t)fwdOut * 600 / denom);
+    int32_t positional = (int32_t)(((int64_t)fwdOut * 9600 / 16384) / 16);
 
     printf("bucket=%d\n", bucket);
     printf("fc0_out[0..3] = %d %d %d %d\n", fc0_out[0], fc0_out[1], fc0_out[2], fc0_out[3]);
