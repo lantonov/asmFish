@@ -92,12 +92,13 @@ NNUE_LoadPSQ:
  mov rdi,[r13+NNUEContext.psqtWeights]
  mov esi,22528*8
  mov edx,4
- call NNUE_DecodeSection
+ call NNUE_DecodeSection  ;psqt
  test eax,eax
  jnz .e_psqt
- call  NNUE_LoadHead
- test  eax, eax
- jnz  .err
+ lea rdi,[NNUE_Head]      ; ← ADD THIS LINE
+ call NNUE_LoadHead       ;head weights
+ test eax,eax
+ jnz .err
  xor eax,eax
  jmp .out
 .err: mov eax,-9
@@ -116,27 +117,32 @@ NNUE_LoadPSQ:
  pop rbp r15 r14 r13 r12 rbx
  ret
  
- ; r12 = first stack ; copies 8 param blocks ; eax=0/-10
+; NNUE_LoadHead: r12 = pointer after PSQT section, rdi = NNUE_Head buffer
+; Reads 8 head stacks, returns eax=0 on success, -10 on hash mismatch
 calign 16
 NNUE_LoadHead:
- push rbx rsi rdi r12
-        lea  rdi, [NNUE_Head]
-        xor  ebx, ebx
+ push rbx rsi rdi r12 r13 r14 r15
+ mov r13, rdi
+ xor r14d, r14d
 .stack:
-        cmp  dword[r12], NNUE_ARCH_HASH
-        jne  .bad
-        add  r12, 4
-        mov  rsi, r12
-        mov  ecx, NNUE_H_SIZE
-   rep movsb
-        add  r12, NNUE_H_SIZE
-        inc  ebx
-        cmp  ebx, 8
-         jb  .stack
-        xor  eax, eax
-        pop  r12 rdi rsi rbx
-        ret
-.bad:
-        mov  eax, -10
-        pop  r12 rdi rsi rbx
-        ret
+ cmp r14d, 8
+ jge .done
+ cmp dword [r12], NNUE_ARCH_HASH
+ jne .err
+ add r12, 4
+ mov rsi, r12
+ mov rdi, r13
+ mov ecx, 35204
+ rep movsb
+ add r12, 35204
+ add r13, 35204
+ inc r14d
+ jmp .stack
+.done:
+ xor eax, eax
+ pop r15 r14 r13 r12 rdi rsi rbx
+ ret
+.err:
+ mov eax, -10
+ pop r15 r14 r13 r12 rdi rsi rbx
+ ret

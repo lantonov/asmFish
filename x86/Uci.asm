@@ -213,6 +213,12 @@ if USE_NNUE
 	   call  CmpString
 	   test  eax, eax
 	    jnz  UciNnueAcc
+		
+	   ; In UciChoose, after nnueacc:
+		lea  rcx, [sz_nnuefwd]
+	   call  CmpString
+	   test  eax, eax
+		jnz  UciNnueFwd
 
 	    lea  rcx, [sz_nnue]
 	   call  CmpString
@@ -1128,6 +1134,14 @@ UciNnueAcc:
 	    lea  rbp, [UciLoop.th1.rootPos]
 	   call  NNUE_AccTest
 	    jmp  UciGetInput
+end if
+
+; Before UciPerft:
+if USE_NNUE
+UciNnueFwd:
+	   lea  rbp, [UciLoop.th1.rootPos]
+	  call  NNUE_FwdTest
+	   jmp  UciGetInput
 end if
 
 UciPerft:

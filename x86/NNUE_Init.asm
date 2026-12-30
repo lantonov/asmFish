@@ -252,3 +252,53 @@ NNUE_Checksum8:
  jb .l8
  pop rsi
  ret
+ 
+ ; NNUE_FwdTest: rbp = Pos ; run forward pass and print positional value
+calign 16
+NNUE_FwdTest:
+ push rbx rsi rdi r12 r13 r14 r15
+        mov  r12, rbp
+        lea  r13, [NNUE_MainCtx]
+        mov  qword[r13+NNUEContext.pos], r12
+        lea  r14, [NNUE_MainStack]
+        mov  rdi, r14
+       call  NNUE_StackReset
+        lea  r15, [r14+AccumulatorStack.accumulators]
+    ; perspective 0 -> state0 + 0
+        mov  rax, qword[r12+Pos.typeBB+8*King]
+        and  rax, qword[r12+Pos.typeBB+8*White]
+     _tzcnt  r9, rax
+        mov  rdi, r15
+        xor  r8d, r8d
+        mov  r10, r13
+       call  NNUE_RefreshPSQ
+    ; perspective 1 -> SAME state0 + 2048
+        mov  rax, qword[r12+Pos.typeBB+8*King]
+        and  rax, qword[r12+Pos.typeBB+8*Black]
+     _tzcnt  r9, rax
+        mov  rdi, r15
+        mov  r8d, 1
+        mov  r10, r13
+       call  NNUE_RefreshPSQ
+    ; transform + forward
+        sub  rsp, 1024
+        mov  rdi, rsp
+        mov  rsi, r15
+        xor  edx, edx
+       call  NNUE_Transform
+        mov  rdi, rsp
+        lea  rsi, [NNUE_Head]
+        xor  edx, edx
+       call  NNUE_Forward
+        mov  r12d, eax
+        add  rsp, 1024
+    ; print
+        lea  rdi, [Output]
+        lea  rcx, [sz_nnue_fwd]
+       call  PrintString
+      movsxd  rax, r12d
+       call  PrintSignedInteger
+  PrintNewLine
+       call  WriteLine_Output
+        pop  r15 r14 r13 r12 rdi rsi rbx
+        ret

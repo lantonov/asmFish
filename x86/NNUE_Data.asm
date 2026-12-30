@@ -36,3 +36,6 @@ sz_mk4 db 'mark4 refresh p0 ok',0
 sz_mk5 db 'mark5 sums p0 ok',0
 sz_mk6 db 'mark6 refresh p1 ok',0
 sz_nnue_sep3 db ' h=',0
+sz_nnue_fwd  db 'forward positional: ',0
+sz_nnuefwd   db 'nnuefwd',0
+sz_tf_sum    db 'transform sum: ',0
