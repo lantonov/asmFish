@@ -73,16 +73,25 @@ NNUE_LoadPSQ:
  call NNUE_DecodeSection
  test eax,eax
  jnz .e_biases
- mov rax,59808*1024
- add r12,rax
- call NNUE_SkipSection
- test eax,eax
- jnz .err
- mov rax,4560*1024
- add r12,rax
- call NNUE_SkipSection
- test eax,eax
- jnz .err
+  ; threat weights: raw i8, 59808*1024 bytes -> NNUE_ThreatPpWeights
+  mov rdi,[r13+NNUEContext.threatPpWeights]
+  mov rsi,r12
+  mov ecx,59808*1024
+  rep movsb
+  add r12,59808*1024
+  call NNUE_SkipSection          ; threat psqt LEB frame
+  test eax,eax
+  jnz .err
+  ; pawn-pair weights: raw i8, 4560*1024 bytes -> NNUE_ThreatPpWeights + 59808*1024
+  mov rdi,[r13+NNUEContext.threatPpWeights]
+  add rdi,59808*1024
+  mov rsi,r12
+  mov ecx,4560*1024
+  rep movsb
+  add r12,4560*1024
+  call NNUE_SkipSection          ; pair psqt LEB frame
+  test eax,eax
+  jnz .err
  mov rdi,[r13+NNUEContext.weights]
  mov esi,22528*1024
  mov edx,2

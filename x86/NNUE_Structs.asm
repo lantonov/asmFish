@@ -71,6 +71,7 @@ struct NNUEContext
  biases      rq 1
  psqtWeights rq 1
  pos         rq 1
+ threatPpWeights rq 1
 ends
 
 struct NNUEIndexList

@@ -34,4 +34,9 @@ sz_nnue_fwd  db 'forward positional: ',0
 sz_nnuefwd   db 'nnuefwd',0
 sz_nnue_bucket db 'bucket=',0
 sz_nnue_eval_val db 'NNUE eval: ',0
+sz_nnue_sep4 db ' t=',0
+sz_nnue_sep5 db ' pp=',0
+
+include 'NNUE_ThreatLUTs.inc'
+
 
