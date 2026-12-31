@@ -1541,14 +1541,22 @@ ShelterStorm1:
 
 		calign   64
 Evaluate:
-	; in  rbp address of Pos struct
-	;     rbx address of State struct
-	; out eax evaluation
+        ; in  rbp address of Pos struct
+        ;     rbx address of State struct
+        ; out eax evaluation
+
+if USE_NNUE
+                cmp    qword[NNUE_MainCtx+NNUEContext.biases], 0
+                jz     .nnue_not_loaded
+               call    NNUE_Eval
+                ret
+.nnue_not_loaded:
+end if
 
 ;ProfileInc Evaluate
 
-		push   rbx rsi rdi r12 r13 r14 r15
-		sub   rsp, sizeof.EvalInfo
+                push   rbx rsi rdi r12 r13 r14 r15
+                sub   rsp, sizeof.EvalInfo
 virtual at rsp
  .ei EvalInfo
 end virtual

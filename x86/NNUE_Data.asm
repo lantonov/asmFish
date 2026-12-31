@@ -33,3 +33,5 @@ sz_nnue_sep3 db ' h=',0
 sz_nnue_fwd  db 'forward positional: ',0
 sz_nnuefwd   db 'nnuefwd',0
 sz_nnue_bucket db 'bucket=',0
+sz_nnue_eval_val db 'NNUE eval: ',0
+
