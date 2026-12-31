@@ -23,6 +23,8 @@ NNUE_LoadFile:
         mov  qword[NNUE_MainCtx+NNUEContext.biases], rax
         lea  rax, [NNUE_Psqt]
         mov  qword[NNUE_MainCtx+NNUEContext.psqtWeights], rax
+        lea  rax, [NNUE_ThreatPpWeights]
+        mov  qword[NNUE_MainCtx+NNUEContext.threatPpWeights], rax
         mov  rdi, r13
         mov  rsi, r12
         lea  rdx, [NNUE_MainCtx]
@@ -83,14 +85,27 @@ NNUE_Init:
         mov  edx, 22528*8
        call  NNUE_Checksum32
        call  PrintSignedInteger
-
         lea  rcx, [sz_nnue_sep3]
        call  PrintString
         lea  rcx, [NNUE_Head]
         mov  edx, 8*NNUE_H_SIZE
        call  NNUE_Checksum8
        call  PrintSignedInteger
+        lea  rcx, [sz_nnue_sep4]
+       call  PrintString
+        mov  rcx, qword[NNUE_MainCtx+NNUEContext.threatPpWeights]
+        mov  edx, 59808*1024
+       call  NNUE_Checksum8
+       call  PrintSignedInteger
+        lea  rcx, [sz_nnue_sep5]
+       call  PrintString
+        mov  rcx, qword[NNUE_MainCtx+NNUEContext.threatPpWeights]
+        add  rcx, 59808*1024
+        mov  edx, 4560*1024
+       call  NNUE_Checksum8
+       call  PrintSignedInteger
 	    jmp  .out
+	
 
 .fail:
         lea  rcx, [sz_nnue_errcode]

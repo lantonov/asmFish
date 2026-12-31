@@ -230,5 +230,7 @@ NNUE_Biases     rw 1024
 NNUE_Psqt       rd 22528*8
               align   64
 NNUE_Head       rb 8*NNUE_H_SIZE
+              align   64
+NNUE_ThreatPpWeights rb 64368*1024     ; [0..59807] threats, [59808..64367] pairs
 NNUE_MainStack  AccumulatorStack
 NNUE_MainCtx    NNUEContext
