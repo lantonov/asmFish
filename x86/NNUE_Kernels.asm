@@ -144,6 +144,7 @@ NNUE_AppendThreats:
  movzx ecx,byte[r12+Pos.board+rbx]
  test ecx,ecx
  jz .next
+ dec ecx                        ; ADD: asmFish piece = SF piece + 1
  mov [rsp+20],ecx               ; attacker pc
  mov eax,ecx
  and eax,7
@@ -199,7 +200,7 @@ NNUE_AppendThreats:
  movzx edi,byte[r12+Pos.board+r15]
  test edi,edi
  jz .walk                       ; empty: continue ray
- ; occupied: type allowed?
+ dec edi                        ; ADD
  mov ecx,edi
  and ecx,7
  mov r10d,1
@@ -238,6 +239,7 @@ NNUE_AppendThreats:
  movzx edi,byte[r12+Pos.board+r15]
  test edi,edi
  jz .kn
+ dec edi                        ; ADD
  mov eax,edi
  and eax,7
  cmp eax,6
@@ -286,6 +288,7 @@ NNUE_AppendThreats:
  movzx edi,byte[r12+Pos.board+r15]
  test edi,edi
  jz .pno
+ dec edi                        ; ADD
  mov eax,edi
  and eax,7
  cmp eax,2
@@ -301,41 +304,40 @@ NNUE_AppendThreats:
  ret
  ; ---- emit: ecx=attacker edx=from r15d=to edi=attacked ----
 .emit:
- mov eax,edx
- xor eax,ebp
- mov [rsp+24],eax               ; fo
- mov eax,r15d
- xor eax,ebp
- mov [rsp+28],eax               ; t2
+ ; in: ecx=attacker edx=from r15d=to edi=attacked ; r14d=p ebp=orient r13=list
+ push rax rcx rdx rsi r8 r9 r10
  mov r8d,ecx
  mov ecx,r14d
  shl ecx,3
- xor r8d,ecx                    ; ao
- mov eax,edi
+ xor r8d,ecx              ; r8d=ao
+ mov r10d,edi
  mov ecx,r14d
  shl ecx,3
- xor eax,ecx                    ; do
+ xor r10d,ecx             ; r10d=do
+ mov r9d,edx
+ xor r9d,ebp              ; r9d=fo
+ mov eax,r15d
+ xor eax,ebp              ; eax=t2
  mov esi,r8d
  shl esi,5
- lea esi,[rsi+rax*2]            ; ao*32 + do*2
- mov ecx,[rsp+24]
- cmp ecx,[rsp+28]
- setb al
- movzx eax,al
- add esi,eax
+ lea esi,[rsi+r10*2]      ; ao*32+do*2
+ cmp r9d,eax              ; fo vs t2
+ setb cl
+ movzx ecx,cl
+ add esi,ecx
  mov r10d,[NNUE_TH_Lut1+rsi*4]
  cmp r10d,59808
  jae .eno
  mov esi,r8d
  shl esi,6
- add esi,[rsp+24]               ; offsets[ao][fo]
+ add esi,r9d              ; ao*64+fo
  add r10d,[NNUE_TH_Offsets+rsi*4]
  mov esi,r8d
  shl esi,12
- mov eax,[rsp+24]
- shl eax,6
- add esi,eax
- add esi,[rsp+28]               ; lut2[ao][fo][t2]
+ mov ecx,r9d
+ shl ecx,6
+ add esi,ecx
+ add esi,eax              ; ao*4096+fo*64+t2
  movzx esi,byte[NNUE_TH_Lut2+rsi]
  add r10d,esi
  mov esi,[r13+NNUE_FeatureList.cnt]
@@ -344,6 +346,7 @@ NNUE_AppendThreats:
  mov [r13+NNUE_FeatureList.vec+rsi*2],r10w
  inc dword[r13+NNUE_FeatureList.cnt]
 .eno:
+ pop r10 r9 r8 rsi rdx rcx rax
  ret
 .next:
  inc ebx
@@ -652,14 +655,16 @@ NNUE_DecodeSection:
  ret
  
 ; r8d=p, r9d=ksq, r10=Pos, r11=list
-; frame: [0]=from [4]=colorOfFrom [8]=idA
+; asmFish board encoding: piece byte = SF piece + 1  (W_PAWN=2, B_PAWN=10)
+; After dec: SF encoding (W_PAWN=1, B_PAWN=9)
 calign 16
 NNUE_AppendPairs:
  push rbx r12 r13 r14 r15 rbp
- sub rsp,16
+ sub rsp,32
  mov r12,r10
  mov r13,r11
  mov r14d,r8d
+ ; orientation = ((ksq&4)?7:0) ^ 56*p
  mov eax,r9d
  shr eax,2
  and eax,1
@@ -667,114 +672,124 @@ NNUE_AppendPairs:
  mov ecx,r14d
  imul ecx,ecx,56
  xor eax,ecx
- mov ebp,eax                    ; orientation
- xor r15d,r15d                  ; from square
-.fl:
- cmp r15d,64
- jae .fin
- movzx ecx,byte[r12+Pos.board+r15]
+ mov ebp,eax
+ mov dword[rsp+0],0               ; from square
+.fromloop:
+ mov eax,[rsp+0]
+ cmp eax,64
+ jae .done
+ movzx ecx,byte[r12+Pos.board+rax]
+ test ecx,ecx
+ jz .fromnext
+ dec ecx                           ; asmFish -> SF encoding
  cmp ecx,1
- je .isfrom
+ je .gotpawn
  cmp ecx,9
- je .isfrom
- jmp .fn
-.isfrom:
- mov [rsp+0],r15d
- shr ecx,3
- mov [rsp+4],ecx
- xor ebx,ebx                    ; to square
-.tl:
- cmp ebx,64
- jae .fn
- cmp ebx,[rsp+0]
- je .tn
- mov eax,ebx
- shr eax,3
- cmp eax,1
- jb .tn
- cmp eax,6
- ja .tn
- mov eax,ebx
- and eax,7
+ je .gotpawn
+ jmp .fromnext
+.gotpawn:
+ shr ecx,3                         ; color of from-pawn (0=white, 1=black)
+ mov [rsp+8],ecx
+ mov dword[rsp+4],0               ; to square
+.toloop:
+ mov eax,[rsp+4]
+ cmp eax,64
+ jae .fromnext
+ cmp eax,[rsp+0]
+ je .tonext
+ ; rank 2-7 (squares 8..55)
+ cmp eax,8
+ jb .tonext
+ cmp eax,55
+ ja .tonext
+ ; |file(to) - file(from)| <= 1
+ mov ecx,eax
+ and ecx,7
  mov edx,[rsp+0]
  and edx,7
- sub eax,edx
- jns @f
- neg eax
-@@:
- cmp eax,1
- ja .tn
- movzx edi,byte[r12+Pos.board+rbx]
+ sub ecx,edx
+ jns .fabs
+ neg ecx
+.fabs:
+ cmp ecx,1
+ ja .tonext
+ ; load partner piece
+ movzx edi,byte[r12+Pos.board+rax]
  test edi,edi
- jz .tn
- mov ecx,[rsp+4]
+ jz .tonext
+ dec edi                           ; asmFish -> SF encoding
+ ; dispatch by from-pawn color
+ mov ecx,[rsp+8]
  test ecx,ecx
- jnz .bfrom
- ; white from: WW (to>from) or WB (any)
- cmp edi,1
+ jnz .blkfrom
+ ; ---- white from: WW (to>from) or WB (any) ----
+ cmp edi,1                         ; target is white pawn?
  jne .trywb
- cmp ebx,[rsp+0]
- jbe .tn
- mov ecx,0
- jmp .doemit
+ cmp eax,[rsp+0]
+ jbe .tonext
+ xor ecx,ecx                       ; pair color = 0
+ jmp .emitpair
 .trywb:
- cmp edi,9
- jne .tn
- mov ecx,0
- jmp .doemit
-.bfrom:
- ; black from: BB only (to>from); WB already emitted from white side
- cmp edi,9
- jne .tn
- cmp ebx,[rsp+0]
- jbe .tn
- mov ecx,1
-.doemit:
- ; ecx=color edx=from esi=to edi=pairedColor
+ cmp edi,9                         ; target is black pawn?
+ jne .tonext
+ xor ecx,ecx                       ; pair color = 0
+ jmp .emitpair
+.blkfrom:
+ ; ---- black from: BB only (to>from) ----
+ cmp edi,9                         ; target is black pawn?
+ jne .tonext
+ cmp eax,[rsp+0]
+ jbe .tonext
+ mov ecx,1                         ; pair color = 1
+.emitpair:
+ ; ecx=color, [rsp+0]=from, eax=to, edi=partner SF piece (1 or 9)
+ mov [rsp+12],eax                  ; save to
+ mov [rsp+20],edi                  ; save partner SF piece
+ ; idA = 48*(colorOfFrom ^ p) + (from ^ orient) - 8
+ mov eax,[rsp+8]
+ xor eax,r14d
+ imul eax,eax,48
  mov edx,[rsp+0]
- mov esi,ebx
- call .pemit
-.tn:
- inc ebx
- jmp .tl
-.fn:
- inc r15d
- jmp .fl
-.pemit:
- mov eax,ecx
+ xor edx,ebp
+ add eax,edx
+ sub eax,8
+ mov [rsp+16],eax                  ; idA
+ ; idB = 48*(partnerColor ^ p) + (to ^ orient) - 8
+ mov eax,[rsp+20]
+ shr eax,3                         ; SF piece -> color (1->0, 9->1)
  xor eax,r14d
  imul eax,eax,48
- mov r10d,edx
- xor r10d,ebp
- add eax,r10d
- sub eax,8                      ; idA
- mov [rsp+8],eax
- mov eax,edi
- xor eax,r14d
- imul eax,eax,48
- mov r10d,esi
- xor r10d,ebp
- add eax,r10d
- sub eax,8                      ; idB
- mov r10d,[rsp+8]
- cmp eax,r10d
+ mov edx,[rsp+12]
+ xor edx,ebp
+ add eax,edx
+ sub eax,8                         ; idB
+ ; hi=max(idA,idB), lo=min(idA,idB)
+ mov edx,[rsp+16]                  ; edx = idA
+ cmp eax,edx                       ; eax = idB
  mov r8d,eax
- jae @f
- xchg r8d,r10d                  ; r8d=hi r10d=lo
-@@:
+ jae .noswap
+ xchg r8d,edx                      ; r8d=hi, edx=lo
+.noswap:
+ ; index = hi*(hi-1)/2 + lo + 59808
  lea eax,[r8d-1]
  imul eax,r8d
  shr eax,1
- add eax,r10d
+ add eax,edx
  add eax,59808
+ ; append
  mov ecx,[r13+NNUE_FeatureList.cnt]
  cmp ecx,256
- jae .peno
+ jae .noapp
  mov [r13+NNUE_FeatureList.vec+rcx*2],ax
  inc dword[r13+NNUE_FeatureList.cnt]
-.peno:
- ret
-.fin:
- add rsp,16
+.noapp:
+.tonext:
+ inc dword[rsp+4]
+ jmp .toloop
+.fromnext:
+ inc dword[rsp+0]
+ jmp .fromloop
+.done:
+ add rsp,32
  pop rbp r15 r14 r13 r12 rbx
  ret

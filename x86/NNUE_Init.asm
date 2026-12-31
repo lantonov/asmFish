@@ -104,8 +104,7 @@ NNUE_Init:
         mov  edx, 4560*1024
        call  NNUE_Checksum8
        call  PrintSignedInteger
-	    jmp  .out
-	
+	    jmp  .out	
 
 .fail:
         lea  rcx, [sz_nnue_errcode]
@@ -348,55 +347,68 @@ calign 16
 NNUE_TpTest:
  push rbx rsi rdi r12 r13 r14 r15
  sub rsp,2*sizeof.NNUE_FeatureList+16
- mov r12,rbp
- lea r13,[NNUE_MainCtx]
- mov qword[r13+NNUEContext.pos],r12
- mov rax,[r12+Pos.typeBB+8*King]
- and rax,[r12+Pos.typeBB+8*White]
+ ; rbp = Pos (preserved). Save white ksq.
+ mov rax,[rbp+Pos.typeBB+8*King]
+ and rax,[rbp+Pos.typeBB+8*White]
  _tzcnt r9,rax
- mov [rsp+2*sizeof.NNUE_FeatureList],r9      ; ksq
- ; threats -> count only
- lea r11,[rsp]
- mov dword[r11],0
- xor r8d,r8d
- mov r10,r12
- call NNUE_AppendThreats
- ; pairs -> count only
+ mov [rsp+2*sizeof.NNUE_FeatureList],r9d
+ ; ---- pairs FIRST, Pos from rbp, no intervening calls ----
  lea r11,[rsp+sizeof.NNUE_FeatureList]
- mov dword[r11],0
+ mov dword[r11+NNUE_FeatureList.cnt],0
  xor r8d,r8d
- mov r9,[rsp+2*sizeof.NNUE_FeatureList]
- mov r10,r12
+ mov r9d,[rsp+2*sizeof.NNUE_FeatureList]
+ mov r10,rbp
  call NNUE_AppendPairs
- ; print "T:<n> P:<n>"
+ ; ---- threats, Pos from rbp again ----
+ lea r11,[rsp]
+ mov dword[r11+NNUE_FeatureList.cnt],0
+ xor r8d,r8d
+ mov r9d,[rsp+2*sizeof.NNUE_FeatureList]
+ mov r10,rbp
+ call NNUE_AppendThreats
+ ; ---- print after both appends are done ----
+ lea rdi,[Output]
+ lea rcx,[sz_nnue_p]
+ call PrintString
+ mov eax,[rsp+sizeof.NNUE_FeatureList+NNUE_FeatureList.cnt]
+ call PrintUnsignedInteger
+ mov al,'|'
+ stosb
+ xor ebx,ebx
+.pi:
+ cmp ebx,36
+ jae .pid
+ cmp ebx,[rsp+sizeof.NNUE_FeatureList+NNUE_FeatureList.cnt]
+ jae .pid
+ movzx eax,word[rsp+sizeof.NNUE_FeatureList+NNUE_FeatureList.vec+rbx*2]
+ call PrintUnsignedInteger
+ mov al,' '
+ stosb
+ inc ebx
+ jmp .pi
+.pid:
+ PrintNewLine
+ call WriteLine_Output
  lea rdi,[Output]
  lea rcx,[sz_nnue_t]
  call PrintString
  mov eax,[rsp+NNUE_FeatureList.cnt]
  call PrintUnsignedInteger
+ mov al,'|'
+ stosb
+ xor ebx,ebx
+.ti:
+ cmp ebx,28
+ jae .tid
+ cmp ebx,[rsp+NNUE_FeatureList.cnt]
+ jae .tid
+ movzx eax,word[rsp+NNUE_FeatureList.vec+rbx*2]
+ call PrintUnsignedInteger
  mov al,' '
  stosb
- lea rcx,[sz_nnue_p]
- call PrintString
- mov eax,[rsp+sizeof.NNUE_FeatureList+NNUE_FeatureList.cnt]
- call PrintUnsignedInteger
- PrintNewLine
- call WriteLine_Output
- ; refresh p0, acc sum
- lea r14,[NNUE_MainStack]
- mov rdi,r14
- call NNUE_StackReset
- lea r15,[r14+AccumulatorStack.accumulators]
- mov rdi,r15
- xor r8d,r8d
- mov r9,[rsp+2*sizeof.NNUE_FeatureList]
- lea r10,[NNUE_MainCtx]
- call NNUE_RefreshPSQ
- lea rdi,[Output]                    ; <-- reset rdi before printing
- mov rcx,r15
- mov edx,NNUE_L1
- call NNUE_Checksum16
- call PrintSignedInteger
+ inc ebx
+ jmp .ti
+.tid:
  PrintNewLine
  call WriteLine_Output
  add rsp,2*sizeof.NNUE_FeatureList+16
