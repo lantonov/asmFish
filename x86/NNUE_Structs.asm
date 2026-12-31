@@ -85,3 +85,8 @@ end if
 if sizeof.AccumulatorState <> 4672
  err "AccumulatorState must be 4672"
 end if
+
+struct NNUE_FeatureList
+ cnt rd 1
+ vec rw 256
+ends
