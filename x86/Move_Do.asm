@@ -125,8 +125,6 @@ if DEBUG
 end if
 
 
-
-
 Move_Do:
 	; in: rbp  address of Pos
 	;     rbx  address of State
@@ -173,6 +171,8 @@ if DEBUG
 		pop   rdx rcx rax
 end if
 
+        ; NNUE: carry the move into the new state before ecx is destroyed
+        mov   dword[rbx+sizeof.State+State.currentMove], ecx
 		mov   esi, dword[rbp+Pos.sideToMove]
 
 	     _vmovq   xmm15, qword[Zobrist_side]
@@ -318,7 +318,8 @@ if DEBUG
 	       test   eax, eax
 		jnz   Move_Do_post_posill
 end if
-		jmp   SetCheckInfo.go
+
+        jmp   Move_Do_nnuego
 
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -392,7 +393,7 @@ if DEBUG
 	       test   eax, eax
 		jnz   Move_Do_post_posill
 end if
-		jmp   SetCheckInfo.go
+        jmp   Move_Do_nnuego
 
 .DoFull:
 		mov   ecx, esi
@@ -429,7 +430,7 @@ if DEBUG
 	       test   eax, eax
 		jnz   Move_Do_post_posill
 end if
-		jmp   SetCheckInfo.go
+        jmp   Move_Do_nnuego
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -718,7 +719,6 @@ Move_Do_post_posill:
 	     szcall   PrintString, 'position not legal after making'
 		jmp   Move_Do_GoError
 
-
 Move_Do_GoError:
        PrintNewLine
 		mov   rcx, qword[rbp+Pos.debugQWORD1]
@@ -735,5 +735,10 @@ PrintNewLine
 	      stosd
 		lea   rdi, [Output]
 	       call   Os_ErrorBox
-               int3
+               int3			   			   
 end if
+
+             calign   8
+Move_Do_nnuego:
+            ;   call   NNUE_MoveHook
+                jmp    SetCheckInfo.go

@@ -4,8 +4,8 @@ Move_Undo:
 	; in: rbp  address of Pos
 	;     rbx  address of State
 	;     ecx  move
-
-	       push   rsi
+    ;    call   NNUE_UndoHook
+	    push   rsi
 
 Display 2, "Move_Undo(move=%m1)%n"
 

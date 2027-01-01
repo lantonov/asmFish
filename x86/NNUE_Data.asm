@@ -45,5 +45,10 @@ NNUE_DirTbl       db 1,1, 1,-1, -1,1, -1,-1, 1,0, -1,0, 0,1, 0,-1
 sz_nnue_t db 'T:',0
 sz_nnue_p db 'P:',0
 sz_nnue_tp db 'nnuetp',0
+NNUE_TP_Enable db 1
+sz_nnue_inc    db 'nnueinc',0
+sz_inc_cur     db 'inc cur=',0
+sz_inc_match   db 'MATCH p',0
+sz_inc_diff    db 'DIFF p',0
 
 

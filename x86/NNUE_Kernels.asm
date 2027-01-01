@@ -361,6 +361,8 @@ calign 16
 NNUE_AppendChanged:
  push rdi rsi r12
  mov r12,rdi
+ cmp byte[r10+DirtyPiece.pc],0xFF
+ je .castle
  movzx ecx,byte [r10+DirtyPiece.from]
  movzx edx,byte [r10+DirtyPiece.pc]
  call NNUE_MakeIndex
@@ -387,6 +389,24 @@ NNUE_AppendChanged:
  NNUE_APPEND r12
 .done:
  pop r12 rsi rdi
+ .castle:
+ movzx ecx,byte[r10+DirtyPiece.from]
+ movzx edx,byte[r10+DirtyPiece.remove_pc]
+ call NNUE_MakeIndex
+ NNUE_APPEND r11
+ movzx ecx,byte[r10+DirtyPiece.to]
+ movzx edx,byte[r10+DirtyPiece.remove_pc]
+ call NNUE_MakeIndex
+ NNUE_APPEND r12
+ movzx ecx,byte[r10+DirtyPiece.remove_sq]
+ movzx edx,byte[r10+DirtyPiece.add_pc]
+ call NNUE_MakeIndex
+ NNUE_APPEND r11
+ movzx ecx,byte[r10+DirtyPiece.add_sq]
+ movzx edx,byte[r10+DirtyPiece.add_pc]
+ call NNUE_MakeIndex
+ NNUE_APPEND r12
+ jmp .done
  ret
 
 ; rdi=stack, rsi=cur, r8d=p -> eax
@@ -404,6 +424,8 @@ NNUE_FindLastUsable:
  cmp byte [rcx+Accumulator.computed+rax],0
  jne .out
  movzx edx,byte [rcx+AccumulatorState.dirties+DirtyPiece.pc]
+ cmp edx,0xFF
+ je .out
  mov eax,r8d
  shl eax,3
  add eax,King
@@ -474,6 +496,8 @@ NNUE_RefreshPSQ:
  inc r15d
  jmp .ploop
 .pdone:
+ cmp byte[NNUE_TP_Enable],0
+ je .qdone
  ; ---- threat rows ----
  lea r11,[rsp+sizeof.NNUEIndexList]
  mov dword [r11+NNUE_FeatureList.cnt],0
