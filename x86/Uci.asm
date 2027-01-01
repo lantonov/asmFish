@@ -220,6 +220,11 @@ if USE_NNUE
 	   test  eax, eax
 		jnz  UciNnueFwd
 		
+		lea  rcx, [sz_nnue_inc]
+	   call  CmpString
+	   test  eax, eax
+		jnz  UciNnueInc		
+		
 	    lea  rcx, [sz_nnue_tp]
 	   call  CmpString
 	   test  eax, eax
@@ -1152,6 +1157,11 @@ UciNnueTp:
 	    lea  rbp, [UciLoop.th1.rootPos]
 	   call  NNUE_TpTest
 	    jmp  UciGetInput
+		
+UciNnueInc:
+            lea  rbp, [UciLoop.th1.rootPos]
+           call  NNUE_IncTest
+            jmp  UciGetInput
 end if
 
 UciPerft:

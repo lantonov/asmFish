@@ -128,6 +128,8 @@ Thread_Create:
 		mov   qword[rdx+NNUEContext.biases], rax
 		mov   rax, qword[NNUE_MainCtx+NNUEContext.psqtWeights]
 		mov   qword[rdx+NNUEContext.psqtWeights], rax
+		mov   rax, qword[NNUE_MainCtx+NNUEContext.threatPpWeights]
+		mov   qword[rdx+NNUEContext.threatPpWeights], rax		
 		lea   rax, [rbx+Thread.rootPos]
 		mov   qword[rdx+NNUEContext.pos], rax
 

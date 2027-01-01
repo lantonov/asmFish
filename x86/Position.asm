@@ -6,7 +6,14 @@ Position_SetState:
 	       push   rbx rsi rdi r12 r13 r14 r15
 		sub   rsp, 64
 		mov   rbx, qword[rbp+Pos.state]
-
+; NNUE: reset accumulator stack for the new position
+		cmp   qword[NNUE_MainCtx+NNUEContext.biases], 0
+		je    @f
+		mov   rax, qword[rbp-Thread.rootPos+Thread.nnueStack]
+		test  rax, rax
+		jz    @f
+		mov   qword[rax+AccumulatorStack.cnt], 1
+	  @@:
 		mov   rax, qword[Zobrist_side]
 		mov   r15d, dword[rbp+Pos.sideToMove]
 	      movzx   ecx, byte[rbx+State.epSquare]

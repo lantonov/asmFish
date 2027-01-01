@@ -416,6 +416,7 @@ NNUE_TpTest:
  ret
 		
 ; NNUE_Eval: rbp = Pos, rbx = State -> eax = evaluation (side-to-move perspective)
+; SF19 evaluate() numerics
 calign 16
 NNUE_Eval:
  push rbx rsi rdi r12 r13 r14 r15
@@ -429,10 +430,8 @@ NNUE_Eval:
        call  NNUE_StackReset
         lea  rax, [r14+AccumulatorStack.accumulators]
         mov  qword[rsp+1040], rax
-    ; side to move, used for transform order and psqt perspective
         movzx ecx, byte[rbp+Pos.sideToMove]
         mov  dword[rsp+1048], ecx
-    ; perspective 0 (White)
         mov  rbp, qword[rsp+1032]
         mov  rax, qword[rbp+Pos.typeBB+8*King]
         and  rax, qword[rbp+Pos.typeBB+8*White]
@@ -441,7 +440,6 @@ NNUE_Eval:
         xor  r8d, r8d
         lea  r10, [NNUE_MainCtx]
        call  NNUE_RefreshPSQ
-    ; perspective 1 (Black)
         mov  rbp, qword[rsp+1032]
         mov  rax, qword[rbp+Pos.typeBB+8*King]
         and  rax, qword[rbp+Pos.typeBB+8*Black]
@@ -450,7 +448,6 @@ NNUE_Eval:
         mov  r8d, 1
         lea  r10, [NNUE_MainCtx]
        call  NNUE_RefreshPSQ
-    ; bucket = (pieceCount-1)/4, clamped to 7
         mov  rbp, qword[rsp+1032]
         xor  eax, eax
         xor  ecx, ecx
@@ -472,12 +469,10 @@ NNUE_Eval:
         mov  eax, 7
 .bok:
         mov  dword[rsp+1024], eax
-    ; transform — edx = true side to move
         mov  rdi, rsp
         mov  rsi, qword[rsp+1040]
         mov  edx, dword[rsp+1048]
        call  NNUE_Transform
-    ; forward -> eax = positional
         mov  eax, dword[rsp+1024]
         imul eax, 35204
         lea  rsi, [NNUE_Head]
@@ -486,25 +481,43 @@ NNUE_Eval:
         xor  edx, edx
        call  NNUE_Forward
         mov  dword[rsp+1028], eax
-    ; psqt = ((psqt[stm][bucket] - psqt[opp][bucket]) / 2) / OutputScale
-        mov  ecx, dword[rsp+1048]          ; stm (0 or 1)
-        mov  eax, dword[rsp+1024]          ; bucket
+        mov  ecx, dword[rsp+1048]
+        mov  eax, dword[rsp+1024]
         mov  rdi, qword[rsp+1040]
         lea  rdi, [rdi+Accumulator.psqtAccumulation]
         mov  edx, ecx
-        shl  edx, 3                        ; stm * 8 dwords
-        add  edx, eax                      ; + bucket
-        mov  r8d, dword[rdi+rdx*4]         ; psqt[stm][bucket]
-        xor  ecx, 1                        ; opp
+        shl  edx, 3
+        add  edx, eax
+        mov  r8d, dword[rdi+rdx*4]
+        xor  ecx, 1
         mov  edx, ecx
         shl  edx, 3
         add  edx, eax
-        mov  r9d, dword[rdi+rdx*4]         ; psqt[opp][bucket]
+        mov  r9d, dword[rdi+rdx*4]
         sub  r8d, r9d
-        sar  r8d, 1                        ; /2
-        sar  r8d, 4                        ; /OutputScale (16)
-        mov  eax, dword[rsp+1028]          ; positional
-        add  eax, r8d                      ; nnue = positional + psqt
+        sar  r8d, 1
+        mov  dword[rsp+1020], r8d
+    ; print raw values
+        lea  rdi, [Output]
+        mov  al, 'r'
+        stosb
+        mov  al, 'a'
+        stosb
+        mov  al, 'w'
+        stosb
+        mov  al, ' '
+        stosb
+        mov  eax, dword[rsp+1028]
+       call  PrintSignedInteger
+        mov  al, ' '
+        stosb
+        mov  eax, dword[rsp+1020]
+       call  PrintSignedInteger
+        PrintNewLine
+       call  WriteLine_Output
+    ; return positional + psqt (no scaling for now)
+        mov  eax, dword[rsp+1028]
+        add  eax, dword[rsp+1020]
         add  rsp, 1056
         pop  r15 r14 r13 r12 rdi rsi rbx
         ret
@@ -587,3 +600,171 @@ NNUE_EvalPrint:
         add  rsp, 1056
         pop  r15 r14 r13 r12 rdi rsi rbx
         ret
+		
+calign 16
+NNUE_IncTest:
+ push rbx rsi rdi r12 r13 r14 r15
+ sub rsp,32
+ mov r12,rbp
+ ; ---- locate thread stack (same arithmetic as the working Move_Do hook) ----
+ lea rax,[r12-Thread.rootPos]
+ mov r13,[rax+Thread.nnueStack]
+ test r13,r13
+ jz .fail
+ test r13,63
+ jnz .fail
+ mov rax,[r13+AccumulatorStack.cnt]
+ cmp rax,1
+ jb .fail
+ cmp rax,NNUE_STACK_N
+ ja .fail
+ dec rax
+ mov [rsp],rax                    ; cur
+ ; ---- king squares ----
+ mov rax,[r12+Pos.typeBB+8*King]
+ mov rcx,[r12+Pos.typeBB+8*White]
+ and rcx,rax
+ _tzcnt rax,rcx
+ mov [rsp+16],eax
+ mov rax,[r12+Pos.typeBB+8*King]
+ mov rcx,[r12+Pos.typeBB+8*Black]
+ and rcx,rax
+ _tzcnt rax,rcx
+ mov [rsp+24],eax
+ ; ---- ctx + pos, set once, explicitly ----
+ lea rax,[NNUE_MainCtx]
+ mov qword[rax+NNUEContext.pos],r12
+ mov byte[NNUE_TP_Enable],0
+ ; ---- probe: "inc cur=<N> ctx=<ptr>" ----
+ lea rdi,[Output]
+ lea rcx,[sz_inc_cur]
+ call PrintString
+ mov eax,[rsp]
+ call PrintUnsignedInteger
+ mov al,' '
+ stosb
+ lea rax,[NNUE_MainCtx]
+ call PrintUnsignedInteger
+ PrintNewLine
+ call WriteLine_Output
+ ; ---- incremental p0 ----
+ mov rdi,r13
+ mov rsi,[rsp]
+ xor r8d,r8d
+ mov r9d,[rsp+16]
+ lea r10,[NNUE_MainCtx]
+ call NNUE_EvalPSQ
+ ; ---- incremental p1 ----
+ mov rdi,r13
+ mov rsi,[rsp]
+ mov r8d,1
+ mov r9d,[rsp+24]
+ lea r10,[NNUE_MainCtx]
+ call NNUE_EvalPSQ
+ ; ---- reference: TP-free full refresh on the global stack ----
+ lea r14,[NNUE_MainStack]
+ mov qword[r14+AccumulatorStack.cnt],1
+ lea rdi,[r14+AccumulatorStack.accumulators]
+ xor r8d,r8d
+ mov r9d,[rsp+16]
+ lea r10,[NNUE_MainCtx]
+ call NNUE_RefreshPSQ
+ lea rdi,[r14+AccumulatorStack.accumulators]
+ mov r8d,1
+ mov r9d,[rsp+24]
+ lea r10,[NNUE_MainCtx]
+ call NNUE_RefreshPSQ
+ ; ---- reload thread stack base (do not trust preservation) ----
+ lea rax,[r12-Thread.rootPos]
+ mov r13,[rax+Thread.nnueStack]
+ ; ---- compare p0, p1: 1024 words + 8 dwords each ----
+ xor ebx,ebx
+.pl:
+ mov rax,[rsp]
+ imul rax,sizeof.AccumulatorState
+ lea rsi,[r13+AccumulatorStack.accumulators]
+ add rsi,rax
+ mov rax,rbx
+ shl rax,11
+ add rsi,rax
+ lea rdi,[r14+AccumulatorStack.accumulators]
+ mov rax,rbx
+ shl rax,11
+ add rdi,rax
+ xor ecx,ecx
+.cw:
+ mov ax,[rsi+rcx*2]
+ cmp ax,[rdi+rcx*2]
+ jne .mismatch
+ inc ecx
+ cmp ecx,NNUE_L1
+ jb .cw
+ mov rax,[rsp]
+ imul rax,sizeof.AccumulatorState
+ lea rsi,[r13+AccumulatorStack.accumulators]
+ add rsi,rax
+ add rsi,Accumulator.psqtAccumulation
+ mov rax,rbx
+ shl rax,5
+ add rsi,rax
+ lea rdi,[r14+AccumulatorStack.accumulators]
+ add rdi,Accumulator.psqtAccumulation
+ mov rax,rbx
+ shl rax,5
+ add rdi,rax
+ xor ecx,ecx
+.cd:
+ mov eax,[rsi+rcx*4]
+ cmp eax,[rdi+rcx*4]
+ jne .mismatch
+ inc ecx
+ cmp ecx,NNUE_PSB
+ jb .cd
+ inc ebx
+ cmp ebx,2
+ jb .pl
+ ; ---- success ----
+ mov byte[NNUE_TP_Enable],1
+ lea rdi,[Output]
+ lea rcx,[sz_inc_match]
+ call PrintString
+ xor eax,eax
+ call PrintUnsignedInteger
+ PrintNewLine
+ lea rdi,[Output]
+ lea rcx,[sz_inc_match]
+ call PrintString
+ mov eax,1
+ call PrintUnsignedInteger
+ PrintNewLine
+ call WriteLine_Output
+ jmp .out
+.mismatch:
+ mov [rsp+8],ebx                   ; save before printing
+ mov [rsp+12],ecx
+ mov byte[NNUE_TP_Enable],1
+ lea rdi,[Output]
+ lea rcx,[sz_inc_diff]
+ call PrintString
+ mov eax,[rsp+8]
+ call PrintUnsignedInteger
+ mov al,' '
+ stosb
+ mov eax,[rsp+12]
+ call PrintUnsignedInteger
+ PrintNewLine
+ call WriteLine_Output
+ jmp .out
+.fail:
+ mov byte[NNUE_TP_Enable],1
+ lea rdi,[Output]
+ lea rcx,[sz_inc_diff]
+ call PrintString
+ mov eax,99
+ call PrintUnsignedInteger
+ PrintNewLine
+ call WriteLine_Output
+.out:
+ add rsp,32
+ pop r15 r14 r13 r12 rdi rsi rbx
+ ret
