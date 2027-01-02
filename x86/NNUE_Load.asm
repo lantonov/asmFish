@@ -52,7 +52,7 @@ NNUE_ReadLEB128:
  pop r14 r13 r12 rsi rdi
  ret
 
-; rdi=buffer, rsi=size, rdx=ctx{weights,biases,psqt} -> eax=0/-1
+; rdi=buffer, rsi=size, rdx=ctx -> eax=0 ok / negative on failure
 calign 16
 NNUE_LoadPSQ:
  push rbx r12 r13 r14 r15 rbp
@@ -73,25 +73,33 @@ NNUE_LoadPSQ:
  call NNUE_DecodeSection
  test eax,eax
  jnz .e_biases
-  ; threat weights: raw i8, 59808*1024 bytes -> NNUE_ThreatPpWeights
-  mov rdi,[r13+NNUEContext.threatPpWeights]
-  mov rsi,r12
-  mov ecx,59808*1024
-  rep movsb
-  add r12,59808*1024
-  call NNUE_SkipSection          ; threat psqt LEB frame
-  test eax,eax
-  jnz .err
-  ; pawn-pair weights: raw i8, 4560*1024 bytes -> NNUE_ThreatPpWeights + 59808*1024
-  mov rdi,[r13+NNUEContext.threatPpWeights]
-  add rdi,59808*1024
-  mov rsi,r12
-  mov ecx,4560*1024
-  rep movsb
-  add r12,4560*1024
-  call NNUE_SkipSection          ; pair psqt LEB frame
-  test eax,eax
-  jnz .err
+ ; threat weights: raw i8, 59808*1024 bytes
+ mov rdi,[r13+NNUEContext.threatPpWeights]
+ mov rsi,r12
+ mov ecx,59808*1024
+ rep movsb
+ add r12,59808*1024
+ ; threat psqt: LEB int32, 59808*8 values
+ lea rdi,[NNUE_ThreatPsqt]
+ mov esi,59808*8
+ mov edx,4
+ call NNUE_DecodeSection
+ test eax,eax
+ jnz .err
+ ; pawn-pair weights: raw i8, 4560*1024 bytes
+ mov rdi,[r13+NNUEContext.threatPpWeights]
+ add rdi,59808*1024
+ mov rsi,r12
+ mov ecx,4560*1024
+ rep movsb
+ add r12,4560*1024
+ ; pair psqt: LEB int32, 4560*8 values
+ lea rdi,[NNUE_PairPsqt]
+ mov esi,4560*8
+ mov edx,4
+ call NNUE_DecodeSection
+ test eax,eax
+ jnz .err
  mov rdi,[r13+NNUEContext.weights]
  mov esi,22528*1024
  mov edx,2
@@ -101,17 +109,17 @@ NNUE_LoadPSQ:
  mov rdi,[r13+NNUEContext.psqtWeights]
  mov esi,22528*8
  mov edx,4
- call NNUE_DecodeSection  ;psqt
+ call NNUE_DecodeSection
  test eax,eax
  jnz .e_psqt
- lea rdi,[NNUE_Head]      ; ← ADD THIS LINE
- call NNUE_LoadHead       ;head weights
+ lea rdi,[NNUE_Head]
+ call NNUE_LoadHead
  test eax,eax
  jnz .err
  xor eax,eax
  jmp .out
-.err: mov eax,-9
-      jmp .out
+.err:      mov eax,-9
+           jmp .out
 .e_ver:    mov eax,-4
            jmp .out
 .e_ft:     mov eax,-5

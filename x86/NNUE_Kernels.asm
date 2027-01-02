@@ -501,8 +501,6 @@ NNUE_RefreshPSQ:
  inc r15d
  jmp .ploop
 .pdone:
-; cmp byte[NNUE_TP_Enable],0
-; je .qdone
  ; ---- threat rows ----
  lea r11,[rsp+sizeof.NNUEIndexList]
  mov dword [r11+NNUE_FeatureList.cnt],0
@@ -523,6 +521,16 @@ NNUE_RefreshPSQ:
  lea rsi,[rax+rcx]
  mov rdi,r13
  call NNUE_AddRow8
+ ; threat psqt row: 8 int32 -> psqtAccumulation[p]
+ mov rdi,r12
+ add rdi,Accumulator.psqtAccumulation
+ mov ecx,[rsp+sizeof.NNUEIndexList+2*sizeof.NNUE_FeatureList+8]
+ shl ecx,5
+ add rdi,rcx
+ mov ecx,ebx
+ shl ecx,5
+ lea rsi,[NNUE_ThreatPsqt+rcx]
+ call NNUE_AddRow32
  inc r15d
  jmp .tloop
 .tdone:
@@ -547,6 +555,16 @@ NNUE_RefreshPSQ:
  lea rsi,[rax+rcx+59808*1024]
  mov rdi,r13
  call NNUE_AddRow8
+ ; pair psqt row: 8 int32 -> psqtAccumulation[p]  (ebx already rebased)
+ mov rdi,r12
+ add rdi,Accumulator.psqtAccumulation
+ mov ecx,[rsp+sizeof.NNUEIndexList+2*sizeof.NNUE_FeatureList+8]
+ shl ecx,5
+ add rdi,rcx
+ mov ecx,ebx
+ shl ecx,5
+ lea rsi,[NNUE_PairPsqt+rcx]
+ call NNUE_AddRow32
  inc r15d
  jmp .qloop
 .qdone:

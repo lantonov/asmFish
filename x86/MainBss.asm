@@ -232,5 +232,8 @@ NNUE_Psqt       rd 22528*8
 NNUE_Head       rb 8*NNUE_H_SIZE
               align   64
 NNUE_ThreatPpWeights rb 64368*1024     ; [0..59807] threats, [59808..64367] pairs
+align 16
+NNUE_ThreatPsqt rd 59808*8
+NNUE_PairPsqt   rd 4560*8
 NNUE_MainStack  AccumulatorStack
 NNUE_MainCtx    NNUEContext
