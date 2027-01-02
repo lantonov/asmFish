@@ -334,9 +334,12 @@ NNUE_FwdTest:
         shl  edx, 3
         add  edx, eax
         mov  r9d, dword[rdi+rdx*4]
-        sub  r8d, r9d
-        sar  r8d, 1
-        sar  r8d, 4                       ; OutputScale = 16
+        sub  r8d, r9d            ; D = psqt[stm][bucket] - psqt[opp][bucket]
+        mov  eax, r8d
+        sar  eax, 31             ; mask = (D < 0) ? -1 : 0
+        and  eax, 31             ; mask = (D < 0) ? 31 : 0
+        add  r8d, eax
+        sar  r8d, 5              ; trunc(D/32) == SF19's (D/2)/OutputScale
         mov  dword[rsp+1020], r8d        ; psqt
     ; material = 534*P + 781*N + 825*B + 1276*R + 2538*Q (both colors)
         xor  r15d, r15d
@@ -565,9 +568,12 @@ NNUE_Eval:
         shl  edx, 3
         add  edx, eax
         mov  r9d, dword[rdi+rdx*4]
-        sub  r8d, r9d
-        sar  r8d, 1
-        sar  r8d, 4
+        sub  r8d, r9d            ; D = psqt[stm][bucket] - psqt[opp][bucket]
+        mov  eax, r8d
+        sar  eax, 31             ; mask = (D < 0) ? -1 : 0
+        and  eax, 31             ; mask = (D < 0) ? 31 : 0
+        add  r8d, eax
+        sar  r8d, 5              ; trunc(D/32) == SF19's (D/2)/OutputScale
         mov  dword[rsp+1020], r8d          ; psqt
     ; material = 534*P + 781*N + 825*B + 1276*R + 2538*Q (both colors)
         xor  r15d, r15d
