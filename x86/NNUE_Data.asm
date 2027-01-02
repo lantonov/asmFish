@@ -47,11 +47,13 @@ sz_nnue_p db 'P:',0
 sz_nnue_tp db 'nnuetp',0
 NNUE_TP_Enable db 1
 sz_nnue_inc    db 'nnueinc',0
+sz_nnue_psqt   db 'psqt:',0
 sz_inc_cur     db 'inc cur=',0
 sz_inc_match   db 'MATCH p',0
 sz_inc_diff    db 'DIFF p',0
-
 sz_nnue_scale db 'nnuescale',0
+sz_nnue_probe db 'eval probe: ',0
+sz_nnueeval   db 'nnueeval',0
 
 align 8
 NNUE_ScaleVectors:

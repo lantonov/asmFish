@@ -228,7 +228,12 @@ if USE_NNUE
 		lea  rcx, [sz_nnue_scale]
 	   call  CmpString
 	   test  eax, eax
-		jnz  UciNnueScale		
+		jnz  UciNnueScale
+
+		lea  rcx, [sz_nnueeval]
+	   call  CmpString
+	   test  eax, eax
+		jnz  UciNnueEval		
 		
 	    lea  rcx, [sz_nnue_tp]
 	   call  CmpString
@@ -1170,6 +1175,11 @@ UciNnueInc:
 			
 UciNnueScale:
            call  NNUE_ScaleTest
+            jmp  UciGetInput
+			
+UciNnueEval:
+            lea  rbp, [UciLoop.th1.rootPos]
+           call  NNUE_EvalProbe
             jmp  UciGetInput
 end if
 

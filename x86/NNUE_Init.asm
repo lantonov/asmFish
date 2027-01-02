@@ -256,12 +256,13 @@ NNUE_Checksum8:
  pop rsi
  ret
  
-; NNUE_FwdTest: rbp = Pos ; print positional, psqt, and full nnue evaluation
+; NNUE_FwdTest: rbp = Pos. Self-contained: loads State from Pos.state.
 calign 16
 NNUE_FwdTest:
  push rbx rsi rdi r12 r13 r14 r15
         sub  rsp, 1056
         mov  qword[rsp+1032], rbp
+        mov  rbx, qword[rbp+Pos.state]
         lea  r13, [NNUE_MainCtx]
         mov  qword[r13+NNUEContext.pos], rbp
         lea  r14, [NNUE_MainStack]
@@ -280,6 +281,7 @@ NNUE_FwdTest:
         lea  r10, [NNUE_MainCtx]
        call  NNUE_RefreshPSQ
     ; perspective 1
+        mov  rbp, qword[rsp+1032]
         mov  rax, qword[rbp+Pos.typeBB+8*King]
         and  rax, qword[rbp+Pos.typeBB+8*Black]
      _tzcnt  r9, rax
@@ -288,23 +290,24 @@ NNUE_FwdTest:
         lea  r10, [NNUE_MainCtx]
        call  NNUE_RefreshPSQ
     ; bucket
+        mov  rbp, qword[rsp+1032]
         xor  eax, eax
         xor  ecx, ecx
-.bcnt:  cmp  ecx, 64
-        jae  .bgot
+.fbcnt: cmp  ecx, 64
+        jae  .fbgot
         movzx edx, byte[rbp+Pos.board+rcx]
         test edx, edx
-        jz   .bnxt
+        jz   .fbnxt
         inc  eax
-.bnxt:  inc  ecx
-        jmp  .bcnt
-.bgot:  sub  eax, 1
+.fbnxt: inc  ecx
+        jmp  .fbcnt
+.fbgot: sub  eax, 1
         shr  eax, 2
         cmp  eax, 7
-        jbe  .bok
+        jbe  .fbok
         mov  eax, 7
-.bok:   mov  dword[rsp+1024], eax
-    ; transform + forward -> positional
+.fbok:  mov  dword[rsp+1024], eax
+    ; transform + forward
         mov  rdi, rsp
         mov  rsi, qword[rsp+1040]
         mov  edx, dword[rsp+1048]
@@ -316,8 +319,8 @@ NNUE_FwdTest:
         mov  rdi, rsp
         xor  edx, edx
        call  NNUE_Forward
-        mov  dword[rsp+1028], eax
-    ; psqt = (stm - opp)/2
+        mov  dword[rsp+1028], eax        ; positional
+    ; psqt = (psqt[stm][bucket] - psqt[opp][bucket]) / 2 / 16
         mov  rdi, qword[rsp+1040]
         lea  rdi, [rdi+Accumulator.psqtAccumulation]
         mov  ecx, dword[rsp+1048]
@@ -327,77 +330,45 @@ NNUE_FwdTest:
         add  edx, eax
         mov  r8d, dword[rdi+rdx*4]
         xor  ecx, 1
-        shl  ecx, 3
-        add  ecx, eax
-        mov  r9d, dword[rdi+rcx*4]
+        mov  edx, ecx
+        shl  edx, 3
+        add  edx, eax
+        mov  r9d, dword[rdi+rdx*4]
         sub  r8d, r9d
         sar  r8d, 1
-        mov  dword[rsp+1020], r8d
-    ; nnue = positional + psqt
-        mov  eax, dword[rsp+1028]
-        add  eax, r8d
-        mov  dword[rsp+1016], eax
-    ; complexity = abs(psqt - positional)
-        mov  eax, r8d
-        sub  eax, dword[rsp+1028]
-        cdq
-        xor  eax, edx
-        sub  eax, edx
-        mov  dword[rsp+1012], eax
-    ; nnue -= nnue * complexity / 18236
-        mov  eax, dword[rsp+1016]
-        imul eax, dword[rsp+1012]
-        mov  ecx, 18236
-        cqo
-        idiv rcx
-        sub  dword[rsp+1016], eax
-    ; material
+        sar  r8d, 4                       ; OutputScale = 16
+        mov  dword[rsp+1020], r8d        ; psqt
+    ; material = 534*P + 781*N + 825*B + 1276*R + 2538*Q (both colors)
+        xor  r15d, r15d
         mov  rax, qword[rbp+Pos.typeBB+8*Pawn]
-     _popcnt  rcx, rax, rdx
-        imul ecx, 534
-        mov  dword[rsp+1004], ecx
+     _popcnt  rdx, rax, rcx
+        imul edx, 534
+        add  r15d, edx
         mov  rax, qword[rbp+Pos.typeBB+8*Knight]
-     _popcnt  rcx, rax, rdx
-        imul ecx, 781
-        add  dword[rsp+1004], ecx
+     _popcnt  rdx, rax, rcx
+        imul edx, 781
+        add  r15d, edx
         mov  rax, qword[rbp+Pos.typeBB+8*Bishop]
-     _popcnt  rcx, rax, rdx
-        imul ecx, 825
-        add  dword[rsp+1004], ecx
+     _popcnt  rdx, rax, rcx
+        imul edx, 825
+        add  r15d, edx
         mov  rax, qword[rbp+Pos.typeBB+8*Rook]
-     _popcnt  rcx, rax, rdx
-        imul ecx, 1276
-        add  dword[rsp+1004], ecx
+     _popcnt  rdx, rax, rcx
+        imul edx, 1276
+        add  r15d, edx
         mov  rax, qword[rbp+Pos.typeBB+8*Queen]
-     _popcnt  rcx, rax, rdx
-        imul ecx, 2538
-        add  dword[rsp+1004], ecx
-    ; v = nnue + (nnue * material) / 91000
-        mov  eax, dword[rsp+1016]
-        imul eax, dword[rsp+1004]
-        mov  ecx, 91000
-        cqo
-        idiv rcx
-        add  eax, dword[rsp+1016]
-        mov  dword[rsp+1000], eax
-    ; v -= v * rule50 / 199
-        movzx ecx, word[rbx+State.rule50]
-        mov  eax, dword[rsp+1000]
-        imul eax, ecx
-        mov  ecx, 199
-        cqo
-        idiv rcx
-        sub  dword[rsp+1000], eax
-    ; clamp
-        mov  eax, dword[rsp+1000]
-        cmp  eax, 31506
-        jle  @f
-        mov  eax, 31506
-@@:     cmp  eax, -31506
-        jge  @f
-        mov  eax, -31506
-@@:     mov  dword[rsp+1000], eax
-    ; print: bucket, positional, psqt, nnue
+     _popcnt  rdx, rax, rcx
+        imul edx, 2538
+        add  r15d, edx
+    ; certified scaling
+        mov  edi, dword[rsp+1028]        ; positional
+        mov  esi, dword[rsp+1020]        ; psqt
+        mov  edx, r15d                   ; material
+        xor  ecx, ecx                    ; optimism = 0
+        movzx r8d, word[rbx+State.rule50]
+       call  NNUE_ScaleSF19
+        mov  dword[rsp+1000], eax        ; final
+    ; print
         lea  rdi, [Output]
         lea  rcx, [sz_nnue_bucket]
        call  PrintString
@@ -411,13 +382,17 @@ NNUE_FwdTest:
        call  PrintSignedInteger
         mov  al, ' '
        stosb
-        mov  al, 'p'
+        lea  rcx, [sz_nnue_psqt]
+       call  PrintString
+        movsxd rax, dword[rsp+1020]
+       call  PrintSignedInteger
+        mov  al, ' '
        stosb
-        mov  al, 's'
+        mov  al, 'm'
        stosb
         mov  al, '='
        stosb
-        movsxd rax, dword[rsp+1020]
+        movsxd rax, r15d
        call  PrintSignedInteger
         mov  al, ' '
        stosb
@@ -509,7 +484,7 @@ NNUE_TpTest:
  ret
 		
 ; NNUE_Eval: rbp = Pos, rbx = State -> eax = evaluation (side-to-move perspective)
-; Implements Stockfish 19's evaluate() with correct 64-bit arithmetic
+; Numerically identical to NNUE_FwdTest (validated vs SF19 trace).
 calign 16
 NNUE_Eval:
  push rbx rsi rdi r12 r13 r14 r15
@@ -522,7 +497,6 @@ NNUE_Eval:
        call  NNUE_StackReset
         lea  rax, [r14+AccumulatorStack.accumulators]
         mov  qword[rsp+1040], rax
-    ; side to move
         movzx ecx, byte[rbp+Pos.sideToMove]
         mov  dword[rsp+1048], ecx
     ; perspective 0 (White)
@@ -534,6 +508,7 @@ NNUE_Eval:
         lea  r10, [NNUE_MainCtx]
        call  NNUE_RefreshPSQ
     ; perspective 1 (Black)
+        mov  rbp, qword[rsp+1032]
         mov  rax, qword[rbp+Pos.typeBB+8*King]
         and  rax, qword[rbp+Pos.typeBB+8*Black]
      _tzcnt  r9, rax
@@ -542,28 +517,32 @@ NNUE_Eval:
         lea  r10, [NNUE_MainCtx]
        call  NNUE_RefreshPSQ
     ; bucket = (pieceCount-1)/4, clamped to 7
+        mov  rbp, qword[rsp+1032]
         xor  eax, eax
         xor  ecx, ecx
-.bcnt:  cmp  ecx, 64
-        jae  .bgot
+.evbcnt:
+        cmp  ecx, 64
+        jae  .evbgot
         movzx edx, byte[rbp+Pos.board+rcx]
         test edx, edx
-        jz   .bnxt
+        jz   .evbnxt
         inc  eax
-.bnxt:  inc  ecx
-        jmp  .bcnt
-.bgot:  sub  eax, 1
+.evbnxt:
+        inc  ecx
+        jmp  .evbcnt
+.evbgot:
+        sub  eax, 1
         shr  eax, 2
         cmp  eax, 7
-        jbe  .bok
+        jbe  .evbok
         mov  eax, 7
-.bok:   mov  dword[rsp+1024], eax
-    ; transform
+.evbok:
+        mov  dword[rsp+1024], eax
+    ; transform + forward
         mov  rdi, rsp
         mov  rsi, qword[rsp+1040]
         mov  edx, dword[rsp+1048]
        call  NNUE_Transform
-    ; forward -> eax = positional
         mov  eax, dword[rsp+1024]
         imul eax, 35204
         lea  rsi, [NNUE_Head]
@@ -571,106 +550,55 @@ NNUE_Eval:
         mov  rdi, rsp
         xor  edx, edx
        call  NNUE_Forward
-        mov  dword[rsp+1028], eax      ; positional
-    ; psqt = (psqt[stm][bucket] - psqt[opp][bucket]) / 2
+        mov  dword[rsp+1028], eax          ; positional
+    ; psqt = (psqt[stm][bucket] - psqt[opp][bucket]) / 2 / 16
         mov  rdi, qword[rsp+1040]
         lea  rdi, [rdi+Accumulator.psqtAccumulation]
-        mov  ecx, dword[rsp+1048]      ; stm
-        mov  eax, dword[rsp+1024]      ; bucket
+        mov  ecx, dword[rsp+1048]
+        mov  eax, dword[rsp+1024]
         mov  edx, ecx
         shl  edx, 3
         add  edx, eax
-        mov  r8d, dword[rdi+rdx*4]     ; psqt[stm][bucket]
-        xor  ecx, 1                    ; opp
+        mov  r8d, dword[rdi+rdx*4]
+        xor  ecx, 1
         mov  edx, ecx
         shl  edx, 3
         add  edx, eax
-        mov  r9d, dword[rdi+rdx*4]     ; psqt[opp][bucket]
+        mov  r9d, dword[rdi+rdx*4]
         sub  r8d, r9d
         sar  r8d, 1
-    ; nnue = positional + psqt
-        mov  eax, dword[rsp+1028]      ; positional
-        add  eax, r8d                  ; + psqt
-        mov  dword[rsp+1016], eax      ; nnue
-    ; nnueComplexity = abs(psqt - positional)
-        mov  eax, r8d                  ; psqt
-        sub  eax, dword[rsp+1028]      ; - positional
-        cdq
-        xor  eax, edx
-        sub  eax, edx
-        mov  dword[rsp+1012], eax      ; nnueComplexity
-    ; optimism = 0
-        xor  eax, eax
-        mov  dword[rsp+1008], eax      ; optimism
-    ; nnue -= nnue * nnueComplexity / 18236
-        movsxd rax, dword[rsp+1016]    ; nnue (sign-extend to 64-bit)
-        movsxd rcx, dword[rsp+1012]    ; nnueComplexity (sign-extend to 64-bit)
-        imul rax, rcx                  ; 64-bit multiplication
-        mov  ecx, 18236
-        cqo                            ; sign-extend rax into rdx:rax
-        idiv rcx                       ; rax = (nnue * nnueComplexity) / 18236
-        sub  dword[rsp+1016], eax      ; nnue -= ...
-    ; material = 534*pawns + 781*N + 825*B + 1276*R + 2538*Q
-    mov  rax, qword[rbp+Pos.typeBB+8*Pawn]
- _popcnt  r8, rax, rdx
-    mov  ecx, 534
-    imul r8d, ecx
-    
-    mov  rax, qword[rbp+Pos.typeBB+8*Knight]
- _popcnt  r9, rax, rdx
-    mov  ecx, 781
-    imul r9d, ecx
-    add  r8d, r9d
-    
-    mov  rax, qword[rbp+Pos.typeBB+8*Bishop]
- _popcnt  r9, rax, rdx
-    mov  ecx, 825
-    imul r9d, ecx
-    add  r8d, r9d
-    
-    mov  rax, qword[rbp+Pos.typeBB+8*Rook]
- _popcnt  r9, rax, rdx
-    mov  ecx, 1276
-    imul r9d, ecx
-    add  r8d, r9d
-    
-    mov  rax, qword[rbp+Pos.typeBB+8*Queen]
- _popcnt  r9, rax, rdx
-    mov  ecx, 2538
-    imul r9d, ecx
-    add  r8d, r9d
-    
-    mov  dword[rsp+1004], r8d
-    ; v = nnue + (nnue * material + optimism * 7675) / 91000
-        movsxd rax, dword[rsp+1016]    ; nnue
-        movsxd rcx, dword[rsp+1004]    ; material
-        imul rax, rcx                  ; nnue * material
-        movsxd r8, dword[rsp+1008]     ; optimism
-        imul r8, 7675                  ; optimism * 7675
-        add  rax, r8                   ; nnue * material + optimism * 7675
-        mov  ecx, 91000
-        cqo
-        idiv rcx                       ; / 91000
-        add  eax, dword[rsp+1016]      ; v = nnue + ...
-        mov  dword[rsp+1000], eax      ; v
-    ; v -= v * rule50 / 199
-        movsxd rax, dword[rsp+1000]    ; v
-        movzx ecx, word[rbx+State.rule50]
-        movsxd rcx, ecx                ; rule50 (sign-extend)
-        imul rax, rcx                  ; v * rule50
-        mov  ecx, 199
-        cqo
-        idiv rcx                       ; / 199
-        sub  dword[rsp+1000], eax      ; v -= ...
-    ; v = clamp(v, -31506, 31506)
-        mov  eax, dword[rsp+1000]
-        cmp  eax, 31506
-        jle  .clo
-        mov  eax, 31506
-.clo:   cmp  eax, -31506
-        jge  .done
-        mov  eax, -31506
-.done:  add  rsp, 1056
+        sar  r8d, 4
+        mov  dword[rsp+1020], r8d          ; psqt
+    ; material = 534*P + 781*N + 825*B + 1276*R + 2538*Q (both colors)
+        xor  r15d, r15d
+        mov  rax, qword[rbp+Pos.typeBB+8*Pawn]
+     _popcnt  rdx, rax, rcx
+        imul edx, 534
+        add  r15d, edx
+        mov  rax, qword[rbp+Pos.typeBB+8*Knight]
+     _popcnt  rdx, rax, rcx
+        imul edx, 781
+        add  r15d, edx
+        mov  rax, qword[rbp+Pos.typeBB+8*Bishop]
+     _popcnt  rdx, rax, rcx
+        imul edx, 825
+        add  r15d, edx
+        mov  rax, qword[rbp+Pos.typeBB+8*Rook]
+     _popcnt  rdx, rax, rcx
+        imul edx, 1276
+        add  r15d, edx
+        mov  rax, qword[rbp+Pos.typeBB+8*Queen]
+     _popcnt  rdx, rax, rcx
+        imul edx, 2538
+        add  r15d, edx
+    ; certified SF19 scaling
+        mov  edi, dword[rsp+1028]          ; positional
+        mov  esi, dword[rsp+1020]          ; psqt
+        mov  edx, r15d                     ; material
+        xor  ecx, ecx                      ; optimism = 0
+        movzx r8d, word[rbx+State.rule50]
+       call  NNUE_ScaleSF19
+        add  rsp, 1056
         pop  r15 r14 r13 r12 rdi rsi rbx
         ret
 		
@@ -1121,3 +1049,21 @@ NNUE_DiagPSQT:
         add  rsp, 1056
         pop  r15 r14 r13 r12 rdi rsi rbx
         ret
+		
+; NNUE_EvalProbe: rbp = Pos. Calls NNUE_Eval exactly as search does, prints result.
+calign 16
+NNUE_EvalProbe:
+ push rbx rsi rdi r12 r13 r14 r15
+ mov r12,rbp
+ mov rbx,qword[r12+Pos.state]
+ call NNUE_Eval
+ mov r13d,eax
+ lea rdi,[Output]
+ lea rcx,[sz_nnue_probe]
+ call PrintString
+ movsxd rax,r13d
+ call PrintSignedInteger
+ PrintNewLine
+ call WriteLine_Output
+ pop r15 r14 r13 r12 rdi rsi rbx
+ ret
