@@ -256,13 +256,12 @@ NNUE_Checksum8:
  pop rsi
  ret
  
- ; NNUE_FwdTest: rbp = Pos ; run forward pass and print positional value
+; NNUE_FwdTest: rbp = Pos ; print positional, psqt, and full nnue evaluation
 calign 16
 NNUE_FwdTest:
  push rbx rsi rdi r12 r13 r14 r15
         sub  rsp, 1056
         mov  qword[rsp+1032], rbp
-        mov  rbp, qword[rsp+1032]
         lea  r13, [NNUE_MainCtx]
         mov  qword[r13+NNUEContext.pos], rbp
         lea  r14, [NNUE_MainStack]
@@ -270,8 +269,9 @@ NNUE_FwdTest:
        call  NNUE_StackReset
         lea  rax, [r14+AccumulatorStack.accumulators]
         mov  qword[rsp+1040], rax
+        movzx ecx, byte[rbp+Pos.sideToMove]
+        mov  dword[rsp+1048], ecx
     ; perspective 0
-        mov  rbp, qword[rsp+1032]
         mov  rax, qword[rbp+Pos.typeBB+8*King]
         and  rax, qword[rbp+Pos.typeBB+8*White]
      _tzcnt  r9, rax
@@ -279,8 +279,7 @@ NNUE_FwdTest:
         xor  r8d, r8d
         lea  r10, [NNUE_MainCtx]
        call  NNUE_RefreshPSQ
-    ; perspective 1, same state
-        mov  rbp, qword[rsp+1032]
+    ; perspective 1
         mov  rax, qword[rbp+Pos.typeBB+8*King]
         and  rax, qword[rbp+Pos.typeBB+8*Black]
      _tzcnt  r9, rax
@@ -288,34 +287,28 @@ NNUE_FwdTest:
         mov  r8d, 1
         lea  r10, [NNUE_MainCtx]
        call  NNUE_RefreshPSQ
-    ; bucket = (pieceCount-1)/4, clamped
-        mov  rbp, qword[rsp+1032]
+    ; bucket
         xor  eax, eax
         xor  ecx, ecx
-.bcnt:
-        cmp  ecx, 64
+.bcnt:  cmp  ecx, 64
         jae  .bgot
-        movzx edx, byte [rbp+Pos.board+rcx]
+        movzx edx, byte[rbp+Pos.board+rcx]
         test edx, edx
         jz   .bnxt
         inc  eax
-.bnxt:
-        inc  ecx
+.bnxt:  inc  ecx
         jmp  .bcnt
-.bgot:
-        sub  eax, 1
+.bgot:  sub  eax, 1
         shr  eax, 2
         cmp  eax, 7
         jbe  .bok
         mov  eax, 7
-.bok:
-        mov  dword[rsp+1024], eax
-    ; transform
+.bok:   mov  dword[rsp+1024], eax
+    ; transform + forward -> positional
         mov  rdi, rsp
         mov  rsi, qword[rsp+1040]
-        xor  edx, edx
+        mov  edx, dword[rsp+1048]
        call  NNUE_Transform
-    ; forward at this bucket
         mov  eax, dword[rsp+1024]
         imul eax, 35204
         lea  rsi, [NNUE_Head]
@@ -324,7 +317,88 @@ NNUE_FwdTest:
         xor  edx, edx
        call  NNUE_Forward
         mov  dword[rsp+1028], eax
-    ; report
+    ; psqt = (stm - opp)/2
+        mov  rdi, qword[rsp+1040]
+        lea  rdi, [rdi+Accumulator.psqtAccumulation]
+        mov  ecx, dword[rsp+1048]
+        mov  eax, dword[rsp+1024]
+        mov  edx, ecx
+        shl  edx, 3
+        add  edx, eax
+        mov  r8d, dword[rdi+rdx*4]
+        xor  ecx, 1
+        shl  ecx, 3
+        add  ecx, eax
+        mov  r9d, dword[rdi+rcx*4]
+        sub  r8d, r9d
+        sar  r8d, 1
+        mov  dword[rsp+1020], r8d
+    ; nnue = positional + psqt
+        mov  eax, dword[rsp+1028]
+        add  eax, r8d
+        mov  dword[rsp+1016], eax
+    ; complexity = abs(psqt - positional)
+        mov  eax, r8d
+        sub  eax, dword[rsp+1028]
+        cdq
+        xor  eax, edx
+        sub  eax, edx
+        mov  dword[rsp+1012], eax
+    ; nnue -= nnue * complexity / 18236
+        mov  eax, dword[rsp+1016]
+        imul eax, dword[rsp+1012]
+        mov  ecx, 18236
+        cqo
+        idiv rcx
+        sub  dword[rsp+1016], eax
+    ; material
+        mov  rax, qword[rbp+Pos.typeBB+8*Pawn]
+     _popcnt  rcx, rax, rdx
+        imul ecx, 534
+        mov  dword[rsp+1004], ecx
+        mov  rax, qword[rbp+Pos.typeBB+8*Knight]
+     _popcnt  rcx, rax, rdx
+        imul ecx, 781
+        add  dword[rsp+1004], ecx
+        mov  rax, qword[rbp+Pos.typeBB+8*Bishop]
+     _popcnt  rcx, rax, rdx
+        imul ecx, 825
+        add  dword[rsp+1004], ecx
+        mov  rax, qword[rbp+Pos.typeBB+8*Rook]
+     _popcnt  rcx, rax, rdx
+        imul ecx, 1276
+        add  dword[rsp+1004], ecx
+        mov  rax, qword[rbp+Pos.typeBB+8*Queen]
+     _popcnt  rcx, rax, rdx
+        imul ecx, 2538
+        add  dword[rsp+1004], ecx
+    ; v = nnue + (nnue * material) / 91000
+        mov  eax, dword[rsp+1016]
+        imul eax, dword[rsp+1004]
+        mov  ecx, 91000
+        cqo
+        idiv rcx
+        add  eax, dword[rsp+1016]
+        mov  dword[rsp+1000], eax
+    ; v -= v * rule50 / 199
+        movzx ecx, word[rbx+State.rule50]
+        mov  eax, dword[rsp+1000]
+        imul eax, ecx
+        mov  ecx, 199
+        cqo
+        idiv rcx
+        sub  dword[rsp+1000], eax
+    ; clamp
+        cmp  eax, 31506
+        jle  .fwdc1
+        mov  eax, 31506
+.fwdc1:
+        cmp  eax, -31506
+        jge  .fwdc2
+        mov  eax, -31506
+.fwdc2:
+      mov  dword[rsp+1000], eax
+    ; print: bucket, positional, psqt, nnue
         lea  rdi, [Output]
         lea  rcx, [sz_nnue_bucket]
        call  PrintString
@@ -334,7 +408,27 @@ NNUE_FwdTest:
        stosb
         lea  rcx, [sz_nnue_fwd]
        call  PrintString
-      movsxd  rax, dword[rsp+1028]
+        movsxd rax, dword[rsp+1028]
+       call  PrintSignedInteger
+        mov  al, ' '
+       stosb
+        mov  al, 'p'
+       stosb
+        mov  al, 's'
+       stosb
+        mov  al, '='
+       stosb
+        movsxd rax, dword[rsp+1020]
+       call  PrintSignedInteger
+        mov  al, ' '
+       stosb
+        mov  al, 'n'
+       stosb
+        mov  al, 'n'
+       stosb
+        mov  al, '='
+       stosb
+        movsxd rax, dword[rsp+1000]
        call  PrintSignedInteger
   PrintNewLine
        call  WriteLine_Output
@@ -415,14 +509,11 @@ NNUE_TpTest:
  pop r15 r14 r13 r12 rdi rsi rbx
  ret
 		
-; NNUE_Eval: rbp = Pos, rbx = State -> eax = evaluation (side-to-move perspective)
-; SF19 evaluate() numerics
 calign 16
 NNUE_Eval:
  push rbx rsi rdi r12 r13 r14 r15
         sub  rsp, 1056
         mov  qword[rsp+1032], rbp
-        mov  rbp, qword[rsp+1032]
         lea  r13, [NNUE_MainCtx]
         mov  qword[r13+NNUEContext.pos], rbp
         lea  r14, [NNUE_MainStack]
@@ -432,7 +523,7 @@ NNUE_Eval:
         mov  qword[rsp+1040], rax
         movzx ecx, byte[rbp+Pos.sideToMove]
         mov  dword[rsp+1048], ecx
-        mov  rbp, qword[rsp+1032]
+    ; perspective 0
         mov  rax, qword[rbp+Pos.typeBB+8*King]
         and  rax, qword[rbp+Pos.typeBB+8*White]
      _tzcnt  r9, rax
@@ -440,6 +531,7 @@ NNUE_Eval:
         xor  r8d, r8d
         lea  r10, [NNUE_MainCtx]
        call  NNUE_RefreshPSQ
+    ; perspective 1
         mov  rbp, qword[rsp+1032]
         mov  rax, qword[rbp+Pos.typeBB+8*King]
         and  rax, qword[rbp+Pos.typeBB+8*Black]
@@ -448,27 +540,29 @@ NNUE_Eval:
         mov  r8d, 1
         lea  r10, [NNUE_MainCtx]
        call  NNUE_RefreshPSQ
+    ; bucket
         mov  rbp, qword[rsp+1032]
         xor  eax, eax
         xor  ecx, ecx
-.bcnt:
+.evbcnt:
         cmp  ecx, 64
-        jae  .bgot
-        movzx edx, byte [rbp+Pos.board+rcx]
+        jae  .evbgot
+        movzx edx, byte[rbp+Pos.board+rcx]
         test edx, edx
-        jz   .bnxt
+        jz   .evbnxt
         inc  eax
-.bnxt:
+.evbnxt:
         inc  ecx
-        jmp  .bcnt
-.bgot:
+        jmp  .evbcnt
+.evbgot:
         sub  eax, 1
         shr  eax, 2
         cmp  eax, 7
-        jbe  .bok
+        jbe  .evbok
         mov  eax, 7
-.bok:
+.evbok:
         mov  dword[rsp+1024], eax
+    ; transform + forward
         mov  rdi, rsp
         mov  rsi, qword[rsp+1040]
         mov  edx, dword[rsp+1048]
@@ -480,11 +574,12 @@ NNUE_Eval:
         mov  rdi, rsp
         xor  edx, edx
        call  NNUE_Forward
-        mov  dword[rsp+1028], eax
-        mov  ecx, dword[rsp+1048]
-        mov  eax, dword[rsp+1024]
+        mov  dword[rsp+1028], eax          ; positional
+    ; psqt = (psqt[stm][bucket] - psqt[opp][bucket]) / 2
         mov  rdi, qword[rsp+1040]
         lea  rdi, [rdi+Accumulator.psqtAccumulation]
+        mov  ecx, dword[rsp+1048]
+        mov  eax, dword[rsp+1024]
         mov  edx, ecx
         shl  edx, 3
         add  edx, eax
@@ -496,28 +591,38 @@ NNUE_Eval:
         mov  r9d, dword[rdi+rdx*4]
         sub  r8d, r9d
         sar  r8d, 1
-        mov  dword[rsp+1020], r8d
-    ; print raw values
-        lea  rdi, [Output]
-        mov  al, 'r'
-        stosb
-        mov  al, 'a'
-        stosb
-        mov  al, 'w'
-        stosb
-        mov  al, ' '
-        stosb
-        mov  eax, dword[rsp+1028]
-       call  PrintSignedInteger
-        mov  al, ' '
-        stosb
-        mov  eax, dword[rsp+1020]
-       call  PrintSignedInteger
-        PrintNewLine
-       call  WriteLine_Output
-    ; return positional + psqt (no scaling for now)
-        mov  eax, dword[rsp+1028]
-        add  eax, dword[rsp+1020]
+        mov  dword[rsp+1020], r8d          ; psqt
+    ; material = 534*pawns + 781*N + 825*B + 1276*R + 2538*Q
+        mov  rbp, qword[rsp+1032]
+        mov  rax, qword[rbp+Pos.typeBB+8*Pawn]
+     _popcnt  rcx, rax, rdx
+        imul ecx, 534
+        mov  rax, qword[rbp+Pos.typeBB+8*Knight]
+     _popcnt  rdx, rax, r8
+        imul edx, 781
+        add  ecx, edx
+        mov  rax, qword[rbp+Pos.typeBB+8*Bishop]
+     _popcnt  rdx, rax, r8
+        imul edx, 825
+        add  ecx, edx
+        mov  rax, qword[rbp+Pos.typeBB+8*Rook]
+     _popcnt  rdx, rax, r8
+        imul edx, 1276
+        add  ecx, edx
+        mov  rax, qword[rbp+Pos.typeBB+8*Queen]
+     _popcnt  rdx, rax, r8
+        imul edx, 2538
+        add  ecx, edx
+        mov  dword[rsp+1004], ecx          ; material
+    ; optimism = 0 for static eval
+        mov  dword[rsp+1008], 0
+    ; scale
+        mov  edi, dword[rsp+1028]          ; positional
+        mov  esi, dword[rsp+1020]          ; psqt
+        mov  edx, dword[rsp+1004]          ; material
+        mov  ecx, dword[rsp+1008]          ; optimism
+        movzx r8d, word[rbx+State.rule50]
+       call  NNUE_ScaleSF19
         add  rsp, 1056
         pop  r15 r14 r13 r12 rdi rsi rbx
         ret
@@ -766,5 +871,125 @@ NNUE_IncTest:
  call WriteLine_Output
 .out:
  add rsp,32
+ pop r15 r14 r13 r12 rdi rsi rbx
+ ret
+ 
+ ; NNUE_ScaleSF19
+;   edi = positional, esi = psqt, edx = material, ecx = optimism, r8d = rule50
+;   -> eax = final evaluation
+; Clobbers: rax rcx rdx r8 r9 r10 r11
+; Preserves: rbx rbp r12-r15
+calign 16
+NNUE_ScaleSF19:
+    sub  rsp, 48
+    mov  dword[rsp+0],  edi
+    mov  dword[rsp+4],  esi
+    mov  dword[rsp+8],  edx
+    mov  dword[rsp+12], ecx
+    mov  dword[rsp+16], r8d
+
+    ; nnue = psqt + positional
+    mov  eax, edi
+    add  eax, esi
+    mov  dword[rsp+20], eax
+
+    ; complexity = abs(psqt - positional)
+    mov  eax, esi
+    sub  eax, edi
+    mov  ecx, eax
+    sar  ecx, 31
+    xor  eax, ecx
+    sub  eax, ecx
+    mov  dword[rsp+24], eax
+
+    ; optimism += optimism * complexity / 476
+    movsxd rax, dword[rsp+12]
+    movsxd rcx, dword[rsp+24]
+    imul rax, rcx
+    mov  ecx, 476
+    cqo
+    idiv rcx
+    add  eax, dword[rsp+12]
+    mov  dword[rsp+28], eax
+
+    ; nnue -= nnue * complexity / 18236
+    movsxd rax, dword[rsp+20]
+    movsxd rcx, dword[rsp+24]
+    imul rax, rcx
+    mov  ecx, 18236
+    cqo
+    idiv rcx
+    mov  ecx, dword[rsp+20]
+    sub  ecx, eax
+    mov  dword[rsp+32], ecx
+
+    ; v = nnue + (nnue*material + optimism*7675) / 91000
+    movsxd rax, dword[rsp+32]
+    movsxd rcx, dword[rsp+8]
+    imul rax, rcx
+    movsxd r9,  dword[rsp+28]
+    imul r9, 7675
+    add  rax, r9
+    mov  ecx, 91000
+    cqo
+    idiv rcx
+    add  eax, dword[rsp+32]
+    mov  dword[rsp+36], eax
+
+    ; v -= v * rule50 / 199
+    movsxd rax, dword[rsp+36]
+    movsxd rcx, dword[rsp+16]
+    imul rax, rcx
+    mov  ecx, 199
+    cqo
+    idiv rcx
+    mov  r9d, dword[rsp+36]
+    sub  r9d, eax
+
+    ; clamp
+    mov  eax, r9d
+    cmp  eax, 31506
+    jle  .sf19lo
+    mov  eax, 31506
+.sf19lo:
+    cmp  eax, -31506
+    jge  .sf19done
+    mov  eax, -31506
+.sf19done:
+    add  rsp, 48
+    ret
+	
+; NNUE_ScaleTest: run the 10 reference vectors through NNUE_ScaleSF19
+calign 16
+NNUE_ScaleTest:
+ push rbx rsi rdi r12 r13 r14 r15
+ xor ebx,ebx
+.svloop:
+ cmp ebx,10
+ jae .svdone
+ ; row address = NNUE_ScaleVectors + 20*ebx  (plain multiply, no scaled index)
+ mov eax,ebx
+ imul eax,eax,20
+ lea r13,[NNUE_ScaleVectors+rax]
+ mov edi,[r13]            ; positional
+ mov esi,[r13+4]          ; psqt
+ mov edx,[r13+8]          ; material
+ mov ecx,[r13+12]         ; optimism
+ mov r8d,[r13+16]         ; rule50
+ call NNUE_ScaleSF19
+ push rax                 ; save result across the print calls
+ lea rdi,[Output]
+ mov eax,ebx
+ call PrintUnsignedInteger
+ mov al,'='
+ stosb
+ pop rax
+ movsxd rax,eax
+ call PrintSignedInteger
+ PrintNewLine
+ call WriteLine_Output
+ inc ebx
+ jmp .svloop
+.svdone:
  pop r15 r14 r13 r12 rdi rsi rbx
  ret

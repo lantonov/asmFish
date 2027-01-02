@@ -51,4 +51,19 @@ sz_inc_cur     db 'inc cur=',0
 sz_inc_match   db 'MATCH p',0
 sz_inc_diff    db 'DIFF p',0
 
+sz_nnue_scale db 'nnuescale',0
+
+align 8
+NNUE_ScaleVectors:
+ dd     -1,     0, 15112,    0,  0
+ dd      7, 39384, 15112,    0,  0
+ dd    100,   -50,  8000,    0,  0
+ dd   -200,   300, 12000,    0, 50
+ dd      0,     0,     0,    0,  0
+ dd    500,  -500, 20000,    0, 99
+ dd   1000,  1000, 15000,  200,  0
+ dd  -1000,  1000, 15000, -200,  0
+ dd  31000,   500, 15000,    0,  0
+ dd -31000,  -500, 15000,    0,  0
+
 

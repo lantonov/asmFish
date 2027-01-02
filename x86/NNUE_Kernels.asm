@@ -285,10 +285,12 @@ NNUE_AppendThreats:
  call .pchk
  jmp .next
 .pchk:
+ cmp r15d,64
+ jae .pno
  movzx edi,byte[r12+Pos.board+r15]
  test edi,edi
  jz .pno
- dec edi                        ; ADD
+ dec edi
  mov eax,edi
  and eax,7
  cmp eax,2
@@ -363,6 +365,7 @@ NNUE_AppendChanged:
  mov r12,rdi
  cmp byte[r10+DirtyPiece.pc],0xFF
  je .castle
+ ; ---- normal / capture / promotion / ep ----
  movzx ecx,byte [r10+DirtyPiece.from]
  movzx edx,byte [r10+DirtyPiece.pc]
  call NNUE_MakeIndex
@@ -383,13 +386,15 @@ NNUE_AppendChanged:
 .add:
  movzx ecx,byte [r10+DirtyPiece.add_sq]
  cmp ecx,NNUE_SQ_NONE
- je .done
+ je .fin
  movzx edx,byte [r10+DirtyPiece.add_pc]
  call NNUE_MakeIndex
  NNUE_APPEND r12
-.done:
+.fin:
  pop r12 rsi rdi
- .castle:
+ ret
+ ; ---- castling sentinel ----
+.castle:
  movzx ecx,byte[r10+DirtyPiece.from]
  movzx edx,byte[r10+DirtyPiece.remove_pc]
  call NNUE_MakeIndex
@@ -406,7 +411,7 @@ NNUE_AppendChanged:
  movzx edx,byte[r10+DirtyPiece.add_pc]
  call NNUE_MakeIndex
  NNUE_APPEND r12
- jmp .done
+ pop r12 rsi rdi
  ret
 
 ; rdi=stack, rsi=cur, r8d=p -> eax
@@ -496,8 +501,8 @@ NNUE_RefreshPSQ:
  inc r15d
  jmp .ploop
 .pdone:
- cmp byte[NNUE_TP_Enable],0
- je .qdone
+; cmp byte[NNUE_TP_Enable],0
+; je .qdone
  ; ---- threat rows ----
  lea r11,[rsp+sizeof.NNUEIndexList]
  mov dword [r11+NNUE_FeatureList.cnt],0
